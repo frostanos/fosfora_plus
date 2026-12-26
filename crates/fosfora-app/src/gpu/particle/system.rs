@@ -74,6 +74,15 @@ pub struct ParticleModulation {
     pub obstacle_mode: Option<super::types::ObstacleMode>,
     pub obstacle_threshold: Option<f32>,
     pub obstacle_elasticity: Option<f32>,
+    /// Fluid overlays (bind-anyone): the obstacle flow's knobs, driven per
+    /// frame by bindings instead of the panel's sliders. `None` = the saved
+    /// value the panel set stands.
+    pub fluid_enabled: Option<bool>,
+    pub fluid_speed: Option<f32>,
+    pub fluid_coupling: Option<f32>,
+    pub fluid_vorticity: Option<f32>,
+    pub fluid_viscosity: Option<f32>,
+    pub fluid_grid: Option<u32>,
 }
 
 pub struct ParticleSystem {
@@ -2088,7 +2097,7 @@ impl ParticleSystem {
             fluid.step(
                 encoder,
                 queue,
-                &self.obstacle_fluid_params,
+                &self.effective_fluid_params(),
                 self.obstacle_fit as u32,
                 self.uniforms.resolution,
                 (self.obstacle.width, self.obstacle.height),
@@ -2355,6 +2364,32 @@ impl ParticleSystem {
         self.modulation
             .obstacle_elasticity
             .unwrap_or(self.obstacle_elasticity)
+    }
+
+    /// This frame's fluid on/off: binding overlay first, the panel's toggle
+    /// underneath (#bind-anyone).
+    pub fn fluid_enabled_now(&self) -> bool {
+        self.modulation
+            .fluid_enabled
+            .unwrap_or(self.obstacle_fluid_enabled)
+    }
+
+    /// This frame's fluid solver params: the saved [`FluidParams`] the panel
+    /// edits, with the speed/vorticity/viscosity bindings laid on top.
+    /// `threshold` and `water_scale` are already effective by the time
+    /// `sync_fluid` wrote them back.
+    pub fn effective_fluid_params(&self) -> super::fluid::FluidParams {
+        let mut p = self.obstacle_fluid_params;
+        if let Some(v) = self.modulation.fluid_speed {
+            p.flow_speed = v;
+        }
+        if let Some(v) = self.modulation.fluid_vorticity {
+            p.vorticity = v;
+        }
+        if let Some(v) = self.modulation.fluid_viscosity {
+            p.viscosity = v;
+        }
+        p
     }
 
     /// Render particles into the given target using indirect draw.
@@ -3405,7 +3440,7 @@ impl ParticleSystem {
     /// changed. Call before `dispatch` (and after `sync_water`, so the fluid sim
     /// can fold pooled water into its solid mask).
     pub fn sync_fluid(&mut self, device: &Device, queue: &Queue) {
-        let want = self.obstacle_fluid_enabled && self.obstacle_enabled_now();
+        let want = self.fluid_enabled_now() && self.obstacle_enabled_now();
         if !want {
             if self.fluid_sim.is_some() {
                 self.fluid_sim = None;
@@ -3414,7 +3449,11 @@ impl ParticleSystem {
             }
             return;
         }
-        let grid = self.obstacle_fluid_grid.clamp(32, 512);
+        let grid = self
+            .modulation
+            .fluid_grid
+            .unwrap_or(self.obstacle_fluid_grid)
+            .clamp(32, 512);
         let need_new = self.fluid_sim.as_ref().map(|f| f.grid()) != Some(grid);
         if need_new {
             self.fluid_sim = Some(super::fluid::FluidSim::new(device, queue, grid));
@@ -3437,7 +3476,10 @@ impl ParticleSystem {
         };
         self.obstacle_fluid_params.threshold = self.obstacle_threshold_now();
         self.uniforms.fluid_enabled = 1.0;
-        self.uniforms.fluid_coupling = self.obstacle_fluid_coupling;
+        self.uniforms.fluid_coupling = self
+            .modulation
+            .fluid_coupling
+            .unwrap_or(self.obstacle_fluid_coupling);
         if need_new {
             self.rebuild_flow_field_bind_group(device);
         }

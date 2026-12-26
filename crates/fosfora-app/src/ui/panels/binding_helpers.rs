@@ -190,6 +190,12 @@ fn particle_label(field: ParticleField) -> &'static str {
         ParticleField::ObstacleMode => "Obstacle mode",
         ParticleField::ObstacleThreshold => "Obstacle threshold",
         ParticleField::ObstacleElasticity => "Obstacle elasticity",
+        ParticleField::FluidEnabled => "Fluid on/off",
+        ParticleField::FluidSpeed => "Fluid speed",
+        ParticleField::FluidCoupling => "Fluid follow",
+        ParticleField::FluidVorticity => "Fluid eddies",
+        ParticleField::FluidViscosity => "Fluid smooth",
+        ParticleField::FluidGrid => "Fluid detail",
     }
 }
 

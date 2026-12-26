@@ -80,6 +80,12 @@ leaf_enum! {
         ObstacleMode => "obstacle_mode",
         ObstacleThreshold => "obstacle_threshold",
         ObstacleElasticity => "obstacle_elasticity",
+        FluidEnabled => "fluid_enabled",
+        FluidSpeed => "fluid_speed",
+        FluidCoupling => "fluid_coupling",
+        FluidVorticity => "fluid_vorticity",
+        FluidViscosity => "fluid_viscosity",
+        FluidGrid => "fluid_grid",
     }
 }
 

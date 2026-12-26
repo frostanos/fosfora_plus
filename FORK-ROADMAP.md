@@ -105,21 +105,37 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
   (min 2), quarter grid, live-sampled curve.
 - Tests: 5 in `transforms.rs` + 1 harness test opening the editor from the row.
 
+## Done — batch 5
+
+### 1. Bind anything — the fluid knobs (backlog #1 after batch 4)
+
+- **What it does for you**: the obstacle flow's knobs — on/off, speed,
+  follow, eddies, smooth, detail — are bindable like every other particle
+  knob. Bind them to a bus (bass, kick, …) and the flow reacts live; the
+  panel sliders stay as the fallback for whatever you don't bind.
+- **Ranges match the sliders**: speed 0–2, follow 0–1, eddies 0–0.5,
+  smooth 0–0.2; detail snaps to the combo's 128/256/512 steps.
+- **Saved values stay**: bindings layer on per frame (`ParticleModulation`
+  gained fluid fields, merged at the consumption sites — solver params,
+  grid rebuild, coupling uniform, on/off); unbind and the sliders are in
+  control again at once.
+- Tests: range mapping in `apply.rs`; catalog, picker and the wire
+  round-trip pick the new variants up automatically.
+
 ## Backlog — planned order
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Bind anything** (M) — investigation 2026-12-26: mostly already done. The obstacle/emit knobs ARE bind targets (`ParticleField` in `bindings/target_fields.rs`: emit_rate, obstacle_threshold/elasticity/mode; picker group "Particles" in `binding_helpers.rs::build_target_options`; `apply.rs::apply_particle`; catalog). Missing: the fluid knobs (`obstacle_fluid_enabled/params/coupling/grid`, `gpu/particle/system.rs` ~183-190) are command-only (`commands/obstacle.rs`). Plan: add `Option` fields to `ParticleModulation` (system.rs:62), merge with `unwrap_or(saved)` at the consumption sites (~2091 params ref, ~3408 enabled, ~3412 grid clamp 32..512; find coupling's), map normalized ranges in `apply.rs::apply_particle`, add `particle_label` entries. The round-trip test covers new variants automatically.
-2. **Scenes tab: simple shapes** (M) — new "Shapes" family of effects: 2D SDF
+1. **Scenes tab: simple shapes** (M) — new "Shapes" family of effects: 2D SDF
    primitives (circle, ring, triangle, grid, star…) with per-shape params and
    audio reactivity. New WGSL shaders + JSON per the shader-authoring guide
    (`docs/TECHNICAL.md`); they show up in the catalog automatically.
-3. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
+2. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
    3D (Mandelbulb/Mandelbox style) and 2D SDF (Mandelbrot/Julia). Params:
    iterations, escape radius, color ramps, rotation/zoom, audio-bound.
-4. **Snowflake fractal** (S, on top of 3) — hexagonal-symmetry SDF variant
+3. **Snowflake fractal** (S, on top of 2) — hexagonal-symmetry SDF variant
    (Koch-style branching), its own params; can ship as a Shapes/fractal preset.
-5. **Render workspace: audio file → video** (L, mostly assembly) —
+4. **Render workspace: audio file → video** (L, mostly assembly) —
    - headless scene rendering exists (`--render-scene`, `--render-loop`,
      `headless/scene_renderer.rs`), recording/encoding exists
      (`recording/`, H.264/HEVC/AV1, MP4/MKV, hardware encode);
@@ -128,7 +144,7 @@ Anchors are where the work lands, effort is rough (S/M/L).
      together: pick audio file + preset/scene, resolution/fps/bitrate/codec/
      GPU, progress bar, output path. The offline driver pattern
      (`drive_with`) is the template for feeding a file through the live chain.
-6. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
+5. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
    scroll → step selection/value without clicking. Implement as central
    egui input handling (pointer-over-widget detection) rather than per widget.
 
@@ -148,5 +164,5 @@ Anchors are where the work lands, effort is rough (S/M/L).
   wiki edit pass.
 - Local gates: `cargo test --workspace --lib`,
   `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo fmt --all -- --check` — all green after batch 4 (1391 tests pass,
+  `cargo fmt --all -- --check` — all green after batch 5 (1392 tests pass,
   147 ignored).

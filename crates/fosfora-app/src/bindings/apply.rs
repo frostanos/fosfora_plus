@@ -156,6 +156,18 @@ fn apply_particle(
         }
         ParticleField::ObstacleThreshold => m.obstacle_threshold = Some(v),
         ParticleField::ObstacleElasticity => m.obstacle_elasticity = Some(v),
+        // Fluid knobs — same ranges as the obstacle panel's sliders: speed
+        // 0..2, coupling 0..1, vorticity 0..0.5, viscosity 0..0.2, and the
+        // Detail combo's three steps (128/256/512).
+        ParticleField::FluidEnabled => m.fluid_enabled = Some(v > 0.5),
+        ParticleField::FluidSpeed => m.fluid_speed = Some(v * 2.0),
+        ParticleField::FluidCoupling => m.fluid_coupling = Some(v),
+        ParticleField::FluidVorticity => m.fluid_vorticity = Some(v * 0.5),
+        ParticleField::FluidViscosity => m.fluid_viscosity = Some(v * 0.2),
+        ParticleField::FluidGrid => {
+            let step = (v * 3.0).floor().clamp(0.0, 2.0) as u32;
+            m.fluid_grid = Some(128u32 << step);
+        }
     }
 }
 
@@ -354,6 +366,42 @@ mod tests {
         assert!(s.get("nope").is_none());
         assert!(s.effective("nope").is_none());
         assert!(!s.changed);
+    }
+
+    /// Fluid bindings land in the same ranges the obstacle panel's sliders
+    /// use, so a bus value maps onto the knob it stands in for.
+    #[test]
+    fn fluid_bindings_map_onto_the_panel_ranges() {
+        let mut m = crate::gpu::particle::system::ParticleModulation::default();
+        apply_particle(&mut m, ParticleField::FluidEnabled, 0.6);
+        assert_eq!(m.fluid_enabled, Some(true));
+        apply_particle(&mut m, ParticleField::FluidSpeed, 1.0);
+        assert!(
+            (m.fluid_speed.unwrap() - 2.0).abs() < 1e-6,
+            "0..=2 like Speed"
+        );
+        apply_particle(&mut m, ParticleField::FluidCoupling, 0.75);
+        assert!(
+            (m.fluid_coupling.unwrap() - 0.75).abs() < 1e-6,
+            "0..=1 direct"
+        );
+        apply_particle(&mut m, ParticleField::FluidVorticity, 1.0);
+        assert!(
+            (m.fluid_vorticity.unwrap() - 0.5).abs() < 1e-6,
+            "0..=0.5 like Eddies"
+        );
+        apply_particle(&mut m, ParticleField::FluidViscosity, 0.5);
+        assert!(
+            (m.fluid_viscosity.unwrap() - 0.1).abs() < 1e-6,
+            "0..=0.2 like Smooth"
+        );
+        // Detail: the 128/256/512 steps of the panel's combo.
+        apply_particle(&mut m, ParticleField::FluidGrid, 0.0);
+        assert_eq!(m.fluid_grid, Some(128));
+        apply_particle(&mut m, ParticleField::FluidGrid, 0.5);
+        assert_eq!(m.fluid_grid, Some(256));
+        apply_particle(&mut m, ParticleField::FluidGrid, 1.0);
+        assert_eq!(m.fluid_grid, Some(512));
     }
 
     /// A Master post-processing binding writes this frame's overlay, so the
