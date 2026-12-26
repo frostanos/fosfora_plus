@@ -336,6 +336,9 @@ pub enum TransformDef {
     Deadzone { lo: f32, hi: f32 },
     #[serde(rename = "curve")]
     Curve { curve_type: String },
+    /// Hand-drawn response curve: `[x, y]` control points sorted by x.
+    #[serde(rename = "custom_curve")]
+    CustomCurve { points: Vec<[f32; 2]> },
     #[serde(rename = "gate")]
     Gate { threshold: f32 },
     #[serde(rename = "scale")]

@@ -1749,6 +1749,7 @@ fn transform_icon(t: &TransformDef) -> &'static str {
         TransformDef::Clamp { .. } => "[ ]",
         TransformDef::Offset { .. } => "+",
         TransformDef::Curve { .. } => "S",
+        TransformDef::CustomCurve { .. } => "S",
     }
 }
 
@@ -1765,7 +1766,10 @@ fn transform_tooltip(t: &TransformDef) -> &'static str {
         TransformDef::Scale { .. } => "Multiply the value by a constant factor.",
         TransformDef::Clamp { .. } => "Clamp output to [lo, hi] range.",
         TransformDef::Offset { .. } => "Add a constant offset to the value.",
-        TransformDef::Curve { .. } => "Apply an easing curve to shape the response.",
+        TransformDef::Curve { .. } => "Apply an S-curve to shape the response.",
+        TransformDef::CustomCurve { .. } => {
+            "Hand-drawn response curve: drag the points in the editor."
+        }
     }
 }
 
@@ -1782,6 +1786,7 @@ fn transform_type_label(t: &TransformDef) -> &'static str {
         TransformDef::Clamp { .. } => "Clamp",
         TransformDef::Offset { .. } => "Offset",
         TransformDef::Curve { .. } => "Curve",
+        TransformDef::CustomCurve { .. } => "Custom",
     }
 }
 
@@ -1797,6 +1802,7 @@ fn transform_detail(t: &TransformDef) -> String {
         TransformDef::Deadzone { lo, hi } => format!("{lo:.2}\u{2013}{hi:.2}"),
         TransformDef::Offset { value } => format!("{value:+.2}"),
         TransformDef::Curve { curve_type } => curve_type.clone(),
+        TransformDef::CustomCurve { points } => format!("{} pts", points.len()),
         TransformDef::Invert => String::new(),
     }
 }
@@ -2380,6 +2386,14 @@ fn draw_expanded_content(
                                         curve_type: "ease_in_out".into(),
                                     },
                                 ),
+                                (
+                                    "S Custom",
+                                    TransformDef::CustomCurve {
+                                        points: crate::bindings::transforms::curve_to_points(
+                                            "ease_in_out",
+                                        ),
+                                    },
+                                ),
                             ];
                             for (label, default) in items {
                                 if ui
@@ -2765,6 +2779,7 @@ fn draw_transform_params_inline(
             // evaluated to identity.
             let curves = crate::bindings::transforms::CURVE_TYPES;
             let mut selected = curve_type.clone();
+            let mut go_custom = false;
             egui::ComboBox::from_id_salt(format!("xf_curve_{binding_id}_{transform_idx}"))
                 .selected_text(RichText::new(&selected).size(SMALL_SIZE))
                 .width(100.0)
@@ -2777,8 +2792,23 @@ fn draw_transform_params_inline(
                             selected = ct.to_string();
                         }
                     }
+                    ui.separator();
+                    if ui
+                        .selectable_label(false, RichText::new("custom\u{2026}").size(SMALL_SIZE))
+                        .clicked()
+                    {
+                        go_custom = true;
+                    }
                 });
-            if selected != *curve_type {
+            if go_custom {
+                // Named curves are presets of the hand-drawn editor: start
+                // from the current shape, then bend it.
+                if let Some(b) = bus.get_binding_mut(binding_id) {
+                    b.transforms[transform_idx] = TransformDef::CustomCurve {
+                        points: crate::bindings::transforms::curve_to_points(curve_type),
+                    };
+                }
+            } else if selected != *curve_type {
                 if let Some(b) = bus.get_binding_mut(binding_id) {
                     b.transforms[transform_idx] = TransformDef::Curve {
                         curve_type: selected,
@@ -2786,10 +2816,213 @@ fn draw_transform_params_inline(
                 }
             }
         }
+        TransformDef::CustomCurve { .. } => {
+            draw_custom_curve_editor(ui, bus, binding_id, transform_idx);
+        }
         TransformDef::Invert => {
             // No params
         }
     }
+}
+
+/// Hand-drawn curve editor: an "Edit\u{2026}" button opens a popup canvas
+/// where points can be dragged, added (double-click) and removed
+/// (right-click). Every change goes through `get_binding_mut`, so the bus
+/// marks dirty and the autosave picks the new points up like any other
+/// transform edit.
+fn draw_custom_curve_editor(
+    ui: &mut egui::Ui,
+    bus: &mut BindingBus,
+    binding_id: &str,
+    transform_idx: usize,
+) {
+    let edit_resp = ui.add(
+        egui::Button::new(RichText::new("Edit\u{2026}").size(SMALL_SIZE))
+            .min_size(egui::vec2(46.0, 18.0)),
+    );
+
+    let popup_id = Id::new(format!("xf_curve_edit_{binding_id}_{transform_idx}"));
+    let drag_id = Id::new(format!("xf_curve_drag_{binding_id}_{transform_idx}"));
+    egui::Popup::from_toggle_button_response(&edit_resp)
+        .id(popup_id)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            let tc = theme_colors(ui.ctx());
+            ui.set_width(236.0);
+
+            // Current points, fresh from the bus every frame.
+            let points: Vec<[f32; 2]> = bus
+                .get_binding(binding_id)
+                .and_then(|b| match b.transforms.get(transform_idx) {
+                    Some(TransformDef::CustomCurve { points }) => Some(points.clone()),
+                    _ => None,
+                })
+                .unwrap_or_default();
+
+            let (canvas, resp) =
+                ui.allocate_at_least(egui::vec2(236.0, 200.0), egui::Sense::drag());
+            let to_screen = |p: &[f32; 2]| {
+                egui::pos2(
+                    canvas.left() + p[0] * canvas.width(),
+                    canvas.bottom() - p[1] * canvas.height(),
+                )
+            };
+
+            // Inset background, quarter grid, border.
+            ui.painter()
+                .rect_filled(canvas, 4.0, ui.visuals().extreme_bg_color);
+            let grid = egui::Stroke::new(1.0_f32, egui::Color32::from_gray(58));
+            for k in 1..4 {
+                let fx = k as f32 / 4.0;
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(canvas.left() + fx * canvas.width(), canvas.top()),
+                        egui::pos2(canvas.left() + fx * canvas.width(), canvas.bottom()),
+                    ],
+                    grid,
+                );
+                ui.painter().line_segment(
+                    [
+                        egui::pos2(canvas.left(), canvas.top() + fx * canvas.height()),
+                        egui::pos2(canvas.right(), canvas.top() + fx * canvas.height()),
+                    ],
+                    grid,
+                );
+            }
+            ui.painter().rect_stroke(
+                canvas,
+                4.0,
+                egui::Stroke::new(1.0_f32, egui::Color32::from_gray(96)),
+                egui::StrokeKind::Outside,
+            );
+
+            // The curve itself, sampled densely enough to look smooth.
+            let mut line: Vec<egui::Pos2> = Vec::with_capacity(65);
+            for k in 0..=64 {
+                let x = k as f32 / 64.0;
+                line.push(to_screen(&[
+                    x,
+                    crate::bindings::transforms::eval_custom_curve(&points, x),
+                ]));
+            }
+            ui.painter().add(egui::Shape::line(
+                line,
+                egui::Stroke::new(1.5_f32, tc.accent),
+            ));
+
+            // Control points on top.
+            for p in &points {
+                ui.painter().circle(
+                    to_screen(p),
+                    4.0,
+                    tc.accent,
+                    egui::Stroke::new(1.0_f32, egui::Color32::from_gray(20)),
+                );
+            }
+
+            // Dragging: the nearest point within grab radius becomes the
+            // anchor (remembered across frames), and follows the pointer.
+            let pointer_down = ui.input(|i| i.pointer.button_down(egui::PointerButton::Primary));
+            let mut drag_idx: Option<usize> = ui
+                .memory(|m| m.data.get_temp(drag_id))
+                .filter(|&k| k != usize::MAX);
+            if resp.drag_started() {
+                if let Some(ptr) = resp.interact_pointer_pos() {
+                    let k = points
+                        .iter()
+                        .enumerate()
+                        .map(|(k, p)| (to_screen(p).distance(ptr), k))
+                        .filter(|(d, _)| *d < 14.0)
+                        .min_by(|a, b| a.0.total_cmp(&b.0))
+                        .map(|(_, k)| k)
+                        .unwrap_or(usize::MAX);
+                    ui.memory_mut(|m| m.data.insert_temp(drag_id, k));
+                    drag_idx = (k != usize::MAX).then_some(k);
+                }
+            }
+            if let Some(k) = drag_idx {
+                if pointer_down {
+                    if let Some(ptr) = resp.interact_pointer_pos() {
+                        let cx = ((ptr.x - canvas.left()) / canvas.width()).clamp(0.0, 1.0);
+                        let cy = ((canvas.bottom() - ptr.y) / canvas.height()).clamp(0.0, 1.0);
+                        if let Some(b) = bus.get_binding_mut(binding_id) {
+                            if let Some(TransformDef::CustomCurve { points }) =
+                                b.transforms.get_mut(transform_idx)
+                            {
+                                // x stays strictly between the neighbours.
+                                let lo = if k == 0 { 0.0 } else { points[k - 1][0] + 0.01 };
+                                let hi = if k + 1 == points.len() {
+                                    1.0
+                                } else {
+                                    points[k + 1][0] - 0.01
+                                };
+                                if let Some(pt) = points.get_mut(k) {
+                                    pt[0] = if lo > hi {
+                                        f32::midpoint(lo, hi)
+                                    } else {
+                                        cx.clamp(lo, hi)
+                                    };
+                                    pt[1] = cy;
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Released: drop the anchor.
+                    ui.memory_mut(|m| m.data.insert_temp(drag_id, usize::MAX));
+                }
+            }
+
+            // Double-click adds a point at the cursor (sorted by x).
+            if resp.double_clicked() {
+                if let Some(ptr) = resp.interact_pointer_pos() {
+                    if let Some(b) = bus.get_binding_mut(binding_id) {
+                        if let Some(TransformDef::CustomCurve { points }) =
+                            b.transforms.get_mut(transform_idx)
+                        {
+                            if points.len() < 24 {
+                                let cx =
+                                    ((ptr.x - canvas.left()) / canvas.width()).clamp(0.02, 0.98);
+                                let cy =
+                                    ((canvas.bottom() - ptr.y) / canvas.height()).clamp(0.0, 1.0);
+                                let k = points.partition_point(|p| p[0] < cx);
+                                points.insert(k, [cx, cy]);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Right-click removes the nearest point (keeps at least two).
+            if resp.secondary_clicked() {
+                if let Some(ptr) = resp.interact_pointer_pos() {
+                    if let Some(b) = bus.get_binding_mut(binding_id) {
+                        if let Some(TransformDef::CustomCurve { points }) =
+                            b.transforms.get_mut(transform_idx)
+                        {
+                            if points.len() > 2 {
+                                if let Some(k) = points
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(k, p)| (to_screen(p).distance(ptr), k))
+                                    .filter(|(d, _)| *d < 14.0)
+                                    .min_by(|a, b| a.0.total_cmp(&b.0))
+                                    .map(|(_, k)| k)
+                                {
+                                    points.remove(k);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            ui.label(
+                RichText::new("drag \u{00b7} dbl-click adds \u{00b7} right-click removes")
+                    .size(SMALL_SIZE)
+                    .color(tc.text_dim),
+            );
+        });
 }
 
 // ---------------------------------------------------------------------------
@@ -3472,5 +3705,54 @@ mod xf_reorder_tests {
         // Rows paint "{icon} {label}": "~ Smooth" and "\u{d7} Scale".
         assert!(texts.iter().any(|t| t == "~ Smooth"), "{texts:?}");
         assert!(texts.iter().any(|t| t == "\u{d7} Scale"), "{texts:?}");
+    }
+}
+
+#[cfg(test)]
+mod custom_curve_tests {
+    use crate::bindings::types::{BindingScope, BindingTarget, TransformDef};
+    use crate::ui::shell_harness::{PARAMS, ShellHarness};
+
+    #[test]
+    fn custom_curve_editor_opens_from_the_row() {
+        let mut h = ShellHarness::new(egui::vec2(1206.0, 760.0));
+        h.active_layer = ShellHarness::EFFECT_LAYER;
+        let id = h.bindings.add_binding(
+            "audio.loudness_trend".into(),
+            BindingTarget::Param {
+                layer: ShellHarness::EFFECT_LAYER,
+                effect: "Effect 0".into(),
+                param: PARAMS[2].into(),
+            },
+            BindingScope::Preset,
+        );
+        h.bindings
+            .get_binding_mut(&id)
+            .unwrap()
+            .transforms
+            .push(TransformDef::CustomCurve {
+                points: vec![[0.0, 0.0], [0.5, 0.2], [1.0, 1.0]],
+            });
+        h.matrix.expanded_binding_id = Some(id);
+        h.ctx
+            .data_mut(|d| d.insert_temp(egui::Id::new("open_binding_matrix"), true));
+        h.settle(5);
+        let texts = h.texts();
+        assert!(
+            texts.iter().any(|(t, _, _)| t == "S Custom"),
+            "the row was drawn: {texts:?}"
+        );
+        let edit = texts
+            .iter()
+            .find(|(t, _, _)| t.starts_with("Edit"))
+            .map(|(_, r, _)| *r)
+            .expect("an Edit button");
+        h.click(edit.center());
+        h.settle(2);
+        let texts = h.texts();
+        assert!(
+            texts.iter().any(|(t, _, _)| t.contains("dbl-click")),
+            "the editor popup opened: {texts:?}"
+        );
     }
 }

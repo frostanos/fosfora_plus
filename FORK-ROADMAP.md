@@ -88,29 +88,41 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
   the matrix closes, so a stale drag can't commit a phantom move.
 - Files: `ui/panels/binding_matrix.rs` (+5 tests in `xf_reorder_tests`).
 
+## Done — batch 4
+
+### 1. Custom S-Curve editor (backlog #1 after batch 3)
+- `TransformDef::CustomCurve { points }` — new serde variant (`custom_curve`),
+  round-trip tested.
+- `eval_custom_curve`: Fritsch–Carlson monotone cubic interpolation —
+  through every point, flat at slope changes, no overshoot; constant outside
+  the point range; unsorted hand-edited JSON degrades to passthrough instead
+  of panicking.
+- `curve_to_points` samples a named curve into 5 points, so the curve
+  picker's "custom…" starts from the selected shape (named curves are the
+  editor's presets).
+- Row UI: "Edit…" opens a popup canvas — drag points (x clamped between
+  neighbours, y to 0..1), double-click adds (max 24), right-click removes
+  (min 2), quarter grid, live-sampled curve.
+- Tests: 5 in `transforms.rs` + 1 harness test opening the editor from the row.
+
 ## Backlog — planned order
 
-Anchors are where the work lands; effort is rough (S/M/L).
+Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Custom S-Curve editor** (M) — `TransformDef::Curve` only offers six
-   named curves (`preset`… no: `transforms.rs` `CURVE_TYPES`, `apply_curve`).
-   Add a custom variant (control points or sampled curve), draw it on an egui
-   canvas with pointer editing, evaluate with monotone/Catmull-Rom
-   interpolation in `apply_curve`. Keep named curves as presets of the editor.
-2. **Bind anything** (M) — particle-system knobs (obstacle threshold/
+1. **Bind anything** (M) — particle-system knobs (obstacle threshold/
    elasticity/mode, fluid/fluvid params, emit rate…) are not binding targets
    yet. Expose them as targets where the binding target registry lives
    (anchors: `binding_matrix.rs` target pickers, `bindings/` sources/targets).
-3. **Scenes tab: simple shapes** (M) — new "Shapes" family of effects: 2D SDF
+2. **Scenes tab: simple shapes** (M) — new "Shapes" family of effects: 2D SDF
    primitives (circle, ring, triangle, grid, star…) with per-shape params and
    audio reactivity. New WGSL shaders + JSON per the shader-authoring guide
    (`docs/TECHNICAL.md`); they show up in the catalog automatically.
-4. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
+3. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
    3D (Mandelbulb/Mandelbox style) and 2D SDF (Mandelbrot/Julia). Params:
    iterations, escape radius, color ramps, rotation/zoom, audio-bound.
-5. **Snowflake fractal** (S, on top of 4) — hexagonal-symmetry SDF variant
+4. **Snowflake fractal** (S, on top of 3) — hexagonal-symmetry SDF variant
    (Koch-style branching), its own params; can ship as a Shapes/fractal preset.
-6. **Render workspace: audio file → video** (L, mostly assembly) —
+5. **Render workspace: audio file → video** (L, mostly assembly) —
    - headless scene rendering exists (`--render-scene`, `--render-loop`,
      `headless/scene_renderer.rs`), recording/encoding exists
      (`recording/`, H.264/HEVC/AV1, MP4/MKV, hardware encode);
@@ -119,7 +131,7 @@ Anchors are where the work lands; effort is rough (S/M/L).
      together: pick audio file + preset/scene, resolution/fps/bitrate/codec/
      GPU, progress bar, output path. The offline driver pattern
      (`drive_with`) is the template for feeding a file through the live chain.
-7. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
+6. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
    scroll → step selection/value without clicking. Implement as central
    egui input handling (pointer-over-widget detection) rather than per widget.
 
@@ -139,5 +151,5 @@ Anchors are where the work lands; effort is rough (S/M/L).
   wiki edit pass.
 - Local gates: `cargo test --workspace --lib`,
   `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo fmt --all -- --check` — all green after batch 3 (1385 tests pass,
+  `cargo fmt --all -- --check` — all green after batch 4 (1391 tests pass,
   147 ignored).

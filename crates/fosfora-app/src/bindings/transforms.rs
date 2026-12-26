@@ -60,6 +60,7 @@ fn apply_single(value: f32, transform: &TransformDef, runtime: &mut BindingRunti
             }
         }
         TransformDef::Curve { curve_type } => apply_curve(value, curve_type),
+        TransformDef::CustomCurve { points } => eval_custom_curve(points, value),
         TransformDef::Gate { threshold } => {
             if value >= *threshold {
                 1.0
@@ -97,6 +98,88 @@ fn apply_curve(value: f32, curve_type: &str) -> f32 {
         // Kept for arbitrary strings in hand-edited JSON.
         _ => v,
     }
+}
+
+/// Evaluate a hand-drawn curve through `[x, y]` control points with monotone
+/// cubic interpolation (Fritsch–Carlson): it passes through every point,
+/// goes flat where the slope changes sign, and does not overshoot between
+/// points of the same sign. `points` must be sorted by increasing x (the
+/// editor maintains that); outside the first/last point's x the output is
+/// held constant.
+pub fn eval_custom_curve(points: &[[f32; 2]], x: f32) -> f32 {
+    match points.len() {
+        0 => x.clamp(0.0, 1.0),
+        1 => points[0][1],
+        _ => {
+            let (first_x, last_x) = (points[0][0], points[points.len() - 1][0]);
+            if first_x > last_x {
+                // Hand-edited JSON with unordered points: don't panic, pass through.
+                return x.clamp(0.0, 1.0);
+            }
+            let x = x.clamp(first_x, last_x);
+            let mut k = 0;
+            while k + 2 < points.len() && x > points[k + 1][0] {
+                k += 1;
+            }
+            let (x0, y0) = (points[k][0], points[k][1]);
+            let (x1, y1) = (points[k + 1][0], points[k + 1][1]);
+            let h = x1 - x0;
+            if h <= f32::EPSILON {
+                return y0;
+            }
+            let t = ((x - x0) / h).clamp(0.0, 1.0);
+            let m0 = point_tangent(points, k);
+            let m1 = point_tangent(points, k + 1);
+            let t2 = t * t;
+            let t3 = t2 * t;
+            // Cubic Hermite basis.
+            (2.0 * t3 - 3.0 * t2 + 1.0) * y0
+                + (t3 - 2.0 * t2 + t) * h * m0
+                + (-2.0 * t3 + 3.0 * t2) * y1
+                + (t3 - t2) * h * m1
+        }
+    }
+}
+
+fn secant(points: &[[f32; 2]], k: usize) -> f32 {
+    let h = points[k + 1][0] - points[k][0];
+    if h <= f32::EPSILON {
+        0.0
+    } else {
+        (points[k + 1][1] - points[k][1]) / h
+    }
+}
+
+/// Fritsch–Carlson tangent at point `k`: zero where the slope changes sign,
+/// otherwise the weighted harmonic mean of the two adjacent secants, which
+/// keeps the interpolation monotone. Endpoints copy their single secant.
+fn point_tangent(points: &[[f32; 2]], k: usize) -> f32 {
+    let n = points.len();
+    if k == 0 {
+        return secant(points, 0);
+    }
+    if k + 1 == n {
+        return secant(points, n - 2);
+    }
+    let d0 = secant(points, k - 1);
+    let d1 = secant(points, k);
+    if d0 * d1 <= 0.0 {
+        return 0.0;
+    }
+    let h0 = points[k][0] - points[k - 1][0];
+    let h1 = points[k + 1][0] - points[k][0];
+    3.0 * (h0 + h1) / ((2.0 * h1 + h0) / d0 + (h1 + 2.0 * h0) / d1)
+}
+
+/// Sample a named curve into 5 `[x, y]` control points, so the hand-drawn
+/// editor can start from any preset without changing its shape.
+pub fn curve_to_points(curve_type: &str) -> Vec<[f32; 2]> {
+    (0..=4)
+        .map(|k| {
+            let x = k as f32 / 4.0;
+            [x, apply_curve(x, curve_type)]
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -275,5 +358,79 @@ mod tests {
         assert!(apply_curve(0.5, "ease_out_cubic") > 0.5);
         // Anything unrecognised stays identity, for hand-edited JSON.
         assert!((apply_curve(0.42, "not_a_curve") - 0.42).abs() < 1e-6);
+    }
+}
+
+#[cfg(test)]
+mod custom_curve_tests {
+    use super::*;
+
+    #[test]
+    fn linear_points_evaluate_to_identity() {
+        let pts = [[0.0, 0.0], [1.0, 1.0]];
+        for x in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            assert!(
+                (eval_custom_curve(&pts, x) - x).abs() < 1e-4,
+                "x={x} -> {}",
+                eval_custom_curve(&pts, x)
+            );
+        }
+    }
+
+    #[test]
+    fn curve_passes_through_points_without_overshoot() {
+        let pts = [[0.0, 0.0], [0.3, 0.7], [0.55, 0.72], [1.0, 1.0]];
+        for p in pts {
+            let y = eval_custom_curve(&pts, p[0]);
+            assert!((y - p[1]).abs() < 1e-4, "missed point {:?}: {}", p, y);
+        }
+        let mut prev = f32::NEG_INFINITY;
+        for i in 0..=100 {
+            let x = i as f32 / 100.0;
+            let y = eval_custom_curve(&pts, x);
+            assert!(y >= prev - 1e-5, "non-monotone at x={x}: {y} < {prev}");
+            assert!(
+                (-1e-5..=1.0 + 1e-5).contains(&y),
+                "out of range at x={x}: {y}"
+            );
+            prev = y;
+        }
+    }
+
+    #[test]
+    fn degenerate_inputs_do_not_panic() {
+        assert_eq!(eval_custom_curve(&[], 0.5), 0.5);
+        assert_eq!(eval_custom_curve(&[[0.4, 0.9]], 0.9), 0.9);
+        // Hand-edited JSON with unsorted x must not panic.
+        let _ = eval_custom_curve(&[[0.8, 0.1], [0.2, 0.9]], 0.5);
+        // Outside the point range: held constant at the end values.
+        let pts = [[0.2, 0.1], [0.9, 0.7]];
+        assert!((eval_custom_curve(&pts, -1.0) - 0.1).abs() < 1e-6);
+        assert!((eval_custom_curve(&pts, 2.0) - 0.7).abs() < 1e-6);
+    }
+
+    #[test]
+    fn curve_to_points_keeps_endpoints_and_shape() {
+        let pts = curve_to_points("ease_in_out");
+        assert_eq!(pts.len(), 5);
+        assert!((pts[0][0]).abs() < 1e-6 && (pts[0][1]).abs() < 1e-6);
+        assert!((pts[4][0] - 1.0).abs() < 1e-6);
+        assert!((pts[4][1] - 1.0).abs() < 1e-6);
+        let lin = curve_to_points("linear");
+        for (k, p) in lin.iter().enumerate() {
+            assert!((p[0] - k as f32 / 4.0).abs() < 1e-6);
+            assert!((p[1] - k as f32 / 4.0).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn custom_curve_serde_round_trip() {
+        let t = TransformDef::CustomCurve {
+            points: vec![[0.0, 0.0], [0.5, 0.25], [1.0, 1.0]],
+        };
+        let json = serde_json::to_string(&t).unwrap();
+        assert!(json.contains("custom_curve"), "{json}");
+        let back: TransformDef = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, t);
     }
 }

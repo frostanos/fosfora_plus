@@ -6,6 +6,7 @@
 ## Unreleased
 
 ### Added
+- **Hand-drawn curves for the S-curve transform.** The curve picker gains a "custom…" entry that opens a small canvas editor: drag points, double-click to add, right-click to remove. The curve is evaluated with monotone cubic interpolation (Fritsch–Carlson — no overshoot), and named curves stay available as presets: "custom…" starts from the shape you had selected.
 - **Transforms can be reordered by dragging.** In an expanded binding card, grab a transform's name ("× Scale") and drag it up or down the chain — an accent line marks where it will land, and releasing applies the move. Chain order is signal order, so a Deadzone can now run before a Scale.
 - **The binding matrix can focus on one layer.** A new combo in the matrix header picks the active layer (the default — it follows the stack's selection), all layers (the old everything-at-once view), or one pinned layer. Cards, the target column and the in-card target pickers filter together, and the scope-tab counts show what a click would reveal.
 
