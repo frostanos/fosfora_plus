@@ -122,20 +122,39 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
 - Tests: range mapping in `apply.rs`; catalog, picker and the wire
   round-trip pick the new variants up automatically.
 
+## Done — batch 6
+
+### 1. Shapes effect family (backlog: "Scenes tab: simple shapes")
+
+- **What it does for you**: a new "Shapes" effect in the catalog's Light and
+  pattern family — six 2D SDF primitives (circle, ring, box, triangle, star,
+  grid) selected by fader, steered by size, rotation, spin, edge softness,
+  glow, lattice count, hue, audio pulse and fill.
+- **Audio-reactive**: bass/kick/beat swell the radius, rms feeds the halo,
+  centroid drifts the hue. Spin runs through the engine's rate integrator
+  (#2984), so dragging it never jumps the picture.
+- **Shipped like any built-in**: `assets/shaders/shapes.wgsl` +
+  `assets/effects/shapes.pfx` (category `pattern`); the catalog picture and
+  hover preview were rendered through the app's own `--render-scene`
+  (`build_thumbnails.py --effects shapes`), so the effect is verified on a
+  real device, not just by the validator.
+- `build_thumbnails.py` gained a Windows fix: it looked for an
+  extension-less `target/release/fosfora`, which a Windows release build
+  never produces (it is `fosfora.exe`).
+- Tests: the suite's all-effect invariants cover the new effect — naga
+  validation of every pass shader, JSON parse, catalog picture and
+  hover-preview presence; 1392 pass.
+
 ## Backlog — planned order
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Scenes tab: simple shapes** (M) — new "Shapes" family of effects: 2D SDF
-   primitives (circle, ring, triangle, grid, star…) with per-shape params and
-   audio reactivity. New WGSL shaders + JSON per the shader-authoring guide
-   (`docs/TECHNICAL.md`); they show up in the catalog automatically.
-2. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
+1. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
    3D (Mandelbulb/Mandelbox style) and 2D SDF (Mandelbrot/Julia). Params:
    iterations, escape radius, color ramps, rotation/zoom, audio-bound.
-3. **Snowflake fractal** (S, on top of 2) — hexagonal-symmetry SDF variant
+2. **Snowflake fractal** (S, on top of 1) — hexagonal-symmetry SDF variant
    (Koch-style branching), its own params; can ship as a Shapes/fractal preset.
-4. **Render workspace: audio file → video** (L, mostly assembly) —
+3. **Render workspace: audio file → video** (L, mostly assembly) —
    - headless scene rendering exists (`--render-scene`, `--render-loop`,
      `headless/scene_renderer.rs`), recording/encoding exists
      (`recording/`, H.264/HEVC/AV1, MP4/MKV, hardware encode);
@@ -144,7 +163,7 @@ Anchors are where the work lands, effort is rough (S/M/L).
      together: pick audio file + preset/scene, resolution/fps/bitrate/codec/
      GPU, progress bar, output path. The offline driver pattern
      (`drive_with`) is the template for feeding a file through the live chain.
-5. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
+4. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
    scroll → step selection/value without clicking. Implement as central
    egui input handling (pointer-over-widget detection) rather than per widget.
 
@@ -164,5 +183,5 @@ Anchors are where the work lands, effort is rough (S/M/L).
   wiki edit pass.
 - Local gates: `cargo test --workspace --lib`,
   `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo fmt --all -- --check` — all green after batch 5 (1392 tests pass,
+  `cargo fmt --all -- --check` — all green after batch 6 (1392 tests pass,
   147 ignored).

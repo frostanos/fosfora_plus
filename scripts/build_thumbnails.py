@@ -43,6 +43,11 @@ from PIL import Image
 
 REPO = Path(__file__).resolve().parent.parent
 BIN = REPO / "target" / "release" / "fosfora"
+if not BIN.exists() and sys.platform == "win32":
+    # A Windows release build produces fosfora.exe; the extension-less name
+    # this script was written for does not exist there.
+    if BIN.with_suffix(".exe").exists():
+        BIN = BIN.with_suffix(".exe")
 EFFECTS = REPO / "assets" / "effects"
 OUT = REPO / "assets" / "thumbs"
 TRACK = REPO / "catalog" / "test_track.wav"
