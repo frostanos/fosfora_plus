@@ -100,9 +100,16 @@ Anchors are where the work lands; effort is rough (S/M/L).
 
 ## Housekeeping
 
-- Git remotes: `upstream` = kevinraymond/fosfora. Add the fork's own GitHub repo as
-  `origin` once it exists (`git remote add origin <url>`); batches 1+ go there
-  first, upstream PRs only for changes worth sending back.
+- Git remotes: `upstream` = kevinraymond/fosfora; `origin` =
+  https://github.com/frostanos/fosfora_plus.git (public fork, default branch
+  `main`, local tracking set). Batch 1 pushed 2026-12-26 (`96497a6..7a5d365`);
+  further batches go to `origin` first, upstream PRs only for changes worth
+  sending back.
+- Push auth: the fork is public, so fetch/pull need no credentials. Push uses
+  the fine-grained PAT (`GITHUB_TOKEN`) from the Hermes `.env` via a
+  one-shot env credential helper — the machine's GCM does not persist
+  credentials, so plain `git push` without that helper fails. Recipe in the
+  `fosfora-fork` skill.
 - The GitHub wiki (separate repo) mentions shortcuts too — update on next
   wiki edit pass.
 - `cargo test --lib` and `cargo fmt --check` are the local gates; both green
