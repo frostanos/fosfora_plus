@@ -6,6 +6,7 @@
 ## Unreleased
 
 ### Added
+- **Transforms can be reordered by dragging.** In an expanded binding card, grab a transform's name ("× Scale") and drag it up or down the chain — an accent line marks where it will land, and releasing applies the move. Chain order is signal order, so a Deadzone can now run before a Scale.
 - **The binding matrix can focus on one layer.** A new combo in the matrix header picks the active layer (the default — it follows the stack's selection), all layers (the old everything-at-once view), or one pinned layer. Cards, the target column and the in-card target pickers filter together, and the scope-tab counts show what a click would reveal.
 
 ### Fixed

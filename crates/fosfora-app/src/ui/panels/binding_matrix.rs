@@ -54,6 +54,10 @@ pub struct BindingMatrixState {
     pub open: bool,
     pub scope_tab: ScopeTab,
     pub layer_filter: LayerFilter,
+    /// Row index of a transform being drag-reordered in the expanded card.
+    /// Lives across frames while the pointer is held; cleared on release and
+    /// whenever the matrix closes.
+    pub xf_drag: Option<usize>,
     /// Half-finished binding: click a source then a target, or the reverse.
     pub armed: Option<ArmedEnd>,
     /// Case-insensitive row filters for the two side columns. Without these the
@@ -108,6 +112,7 @@ impl BindingMatrixState {
             open: false,
             scope_tab: ScopeTab::Effect,
             layer_filter: LayerFilter::Active,
+            xf_drag: None,
             armed: None,
             source_filter: String::new(),
             target_filter: String::new(),
@@ -218,6 +223,9 @@ pub fn frame(
         None => {}
     }
     if !state.open {
+        // A drag that outlived the matrix would otherwise commit a phantom
+        // move the next time it opens.
+        state.xf_drag = None;
         return;
     }
     let info = info();
@@ -1690,6 +1698,45 @@ enum CardAction {
 }
 
 /// Short icon for a transform type (matching JSX mockup).
+/// Move the transform at `from` to index `to`. Dragging downward lands the
+/// row *after* the row it was hovered over, upward *before* — what
+/// `remove` + `insert` at the hovered index gives for free.
+fn move_transform<T>(transforms: &mut Vec<T>, from: usize, to: usize) {
+    if from >= transforms.len() || to >= transforms.len() || from == to {
+        return;
+    }
+    let item = transforms.remove(from);
+    transforms.insert(to.min(transforms.len()), item);
+}
+
+/// The row a drag should drop onto: the one nearest the pointer's y, never
+/// the dragged row itself, and only while the pointer stays within the
+/// list's vertical extent (with a little slack). `None` = no move.
+fn transform_drop_target(pointer_y: f32, rows: &[Rect], from: usize) -> Option<usize> {
+    let first = rows.first()?;
+    let last = rows.last()?;
+    if pointer_y < first.min.y - 6.0 || pointer_y > last.max.y + 6.0 {
+        return None;
+    }
+    // Over the dragged row's own band: stay put.
+    if let Some(r) = rows.get(from) {
+        if r.min.y <= pointer_y && pointer_y < r.max.y {
+            return None;
+        }
+    }
+    let mut best: Option<(f32, usize)> = None;
+    for (i, r) in rows.iter().enumerate() {
+        if i == from {
+            continue;
+        }
+        let d = (r.center().y - pointer_y).abs();
+        if best.map_or(true, |(bd, _)| d < bd) {
+            best = Some((d, i));
+        }
+    }
+    best.map(|(_, i)| i)
+}
+
 fn transform_icon(t: &TransformDef) -> &'static str {
     match t {
         TransformDef::Smooth { .. } => "~",
@@ -2366,11 +2413,16 @@ fn draw_expanded_content(
                     );
                 } else {
                     let mut to_remove: Option<usize> = None;
+                    let mut row_rects: Vec<Rect> = Vec::with_capacity(transforms.len());
                     for (i, t) in transforms.iter().enumerate() {
                         let icon = transform_icon(t);
                         let label = transform_type_label(t);
                         let tooltip = transform_tooltip(t);
 
+                        // Around the row's widgets (and the Remap second
+                        // line), for drag-reorder hit-testing.
+                        let row_pos = ui.next_widget_position();
+                        let row_w = ui.available_width();
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
 
@@ -2380,8 +2432,13 @@ fn draw_expanded_content(
                             let label_resp = ui.interact(
                                 label_rect,
                                 Id::new(format!("xf_label_{id}_{i}")),
-                                Sense::hover(),
+                                // The label is the drag handle: grab the word
+                                // itself to reorder the chain.
+                                Sense::drag(),
                             );
+                            if label_resp.drag_started() {
+                                state.xf_drag = Some(i);
+                            }
                             ui.painter().text(
                                 Pos2::new(label_rect.left() + 2.0, label_rect.center().y),
                                 egui::Align2::LEFT_CENTER,
@@ -2389,7 +2446,14 @@ fn draw_expanded_content(
                                 egui::FontId::proportional(SMALL_SIZE),
                                 tc.text_secondary,
                             );
-                            label_resp.on_hover_text(tooltip);
+                            if label_resp.hovered() && state.xf_drag.is_none() {
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                            }
+                            if transforms.len() > 1 {
+                                label_resp.on_hover_text(format!("{tooltip}\n\nDrag to reorder."));
+                            } else {
+                                label_resp.on_hover_text(tooltip);
+                            }
 
                             // Editable params
                             draw_transform_params_inline(ui, bus, id, i, t);
@@ -2461,6 +2525,57 @@ fn draw_expanded_content(
                                         }
                                     }
                                 });
+                            }
+                        }
+                        row_rects.push(Rect::from_min_max(
+                            row_pos,
+                            Pos2::new(row_pos.x + row_w, ui.next_widget_position().y),
+                        ));
+                    }
+
+                    // Drag-reorder feedback and commit: while the pointer is
+                    // held, outline the dragged row and mark the insertion
+                    // line; on release, move the row there.
+                    let pointer_down =
+                        ui.input(|i| i.pointer.button_down(egui::PointerButton::Primary));
+                    if let Some(from) = state.xf_drag {
+                        if pointer_down {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+                            if let Some(p) = ui.input(|i| i.pointer.interact_pos()) {
+                                if let Some(to) = transform_drop_target(p.y, &row_rects, from) {
+                                    if let Some(r) = row_rects.get(from) {
+                                        ui.painter().rect_stroke(
+                                            *r,
+                                            3.0,
+                                            Stroke::new(1.5_f32, tc.accent),
+                                            StrokeKind::Outside,
+                                        );
+                                    }
+                                    let y = if to > from {
+                                        row_rects[to].max.y
+                                    } else {
+                                        row_rects[to].min.y
+                                    };
+                                    ui.painter().rect_filled(
+                                        Rect::from_min_max(
+                                            Pos2::new(row_rects[0].min.x, y - 1.0),
+                                            Pos2::new(row_rects[0].max.x, y + 1.0),
+                                        ),
+                                        1.0,
+                                        tc.accent,
+                                    );
+                                }
+                            }
+                        } else {
+                            // Released (or the drag was lost): commit at the
+                            // last hovered target, if any.
+                            state.xf_drag = None;
+                            if let Some(p) = ui.input(|i| i.pointer.interact_pos()) {
+                                if let Some(to) = transform_drop_target(p.y, &row_rects, from) {
+                                    if let Some(b) = bus.get_binding_mut(id) {
+                                        move_transform(&mut b.transforms, from, to);
+                                    }
+                                }
                             }
                         }
                     }
@@ -3281,5 +3396,81 @@ mod layer_filter_tests {
                 .any(|t| t.starts_with("Loudness Trend \u{2192} L2")),
             "{texts:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod xf_reorder_tests {
+    use super::*;
+    use crate::ui::shell_harness::{PARAMS, ShellHarness};
+
+    fn rows(ys: [(f32, f32); 3]) -> Vec<Rect> {
+        ys.into_iter()
+            .map(|(a, b)| Rect::from_min_max(Pos2::new(0.0, a), Pos2::new(100.0, b)))
+            .collect()
+    }
+
+    #[test]
+    fn move_transform_lands_after_when_dragging_down() {
+        let mut v = vec![0, 1, 2, 3];
+        move_transform(&mut v, 0, 2);
+        assert_eq!(v, vec![1, 2, 0, 3]);
+    }
+
+    #[test]
+    fn move_transform_lands_before_when_dragging_up() {
+        let mut v = vec![0, 1, 2, 3];
+        move_transform(&mut v, 3, 1);
+        assert_eq!(v, vec![0, 3, 1, 2]);
+    }
+
+    #[test]
+    fn move_transform_ignores_bad_indices() {
+        let mut v = vec![10, 20];
+        move_transform(&mut v, 5, 0);
+        move_transform(&mut v, 0, 0);
+        move_transform(&mut v, 1, 9);
+        assert_eq!(v, vec![10, 20]);
+    }
+
+    #[test]
+    fn drop_target_picks_nearest_other_row() {
+        let r = rows([(0.0, 20.0), (20.0, 40.0), (40.0, 60.0)]);
+        // Pointer in row 1's band, dragging row 0 -> target row 1.
+        assert_eq!(transform_drop_target(30.0, &r, 0), Some(1));
+        // Over the dragged row's own band: stay put.
+        assert_eq!(transform_drop_target(10.0, &r, 0), None);
+        // Outside the list's extent (slack included): no move.
+        assert_eq!(transform_drop_target(200.0, &r, 0), None);
+        assert_eq!(transform_drop_target(-50.0, &r, 0), None);
+        // Dragging the middle row, pointer at the top: row 0.
+        assert_eq!(transform_drop_target(5.0, &r, 1), Some(0));
+    }
+
+    #[test]
+    fn expanded_card_renders_every_transform_row() {
+        let mut h = ShellHarness::new(egui::vec2(1206.0, 760.0));
+        h.active_layer = ShellHarness::EFFECT_LAYER;
+        let id = h.bindings.add_binding(
+            "audio.loudness_trend".into(),
+            BindingTarget::Param {
+                layer: ShellHarness::EFFECT_LAYER,
+                effect: "Effect 0".into(),
+                param: PARAMS[2].into(),
+            },
+            BindingScope::Preset,
+        );
+        if let Some(b) = h.bindings.get_binding_mut(&id) {
+            b.transforms.push(TransformDef::Smooth { factor: 0.8 });
+            b.transforms.push(TransformDef::Scale { factor: 1.0 });
+        }
+        h.matrix.expanded_binding_id = Some(id);
+        h.ctx
+            .data_mut(|d| d.insert_temp(egui::Id::new("open_binding_matrix"), true));
+        h.settle(5);
+        let texts: Vec<String> = h.texts().into_iter().map(|(t, _, _)| t).collect();
+        // Rows paint "{icon} {label}": "~ Smooth" and "\u{d7} Scale".
+        assert!(texts.iter().any(|t| t == "~ Smooth"), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "\u{d7} Scale"), "{texts:?}");
     }
 }

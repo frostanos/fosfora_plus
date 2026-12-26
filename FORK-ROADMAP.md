@@ -73,33 +73,44 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
   so its `use super::*` was unused elsewhere and tripped
   `clippy --all-targets -D warnings` on Windows; the import is cfg'd now.
 
+## Done — batch 3
+
+### 1. Transform reorder by drag
+- In the expanded binding card, each transform row's name ("× Scale") is a
+  drag handle: grab it, drag up or down, release — the row moves there.
+  While dragging, the row is outlined and an accent line marks the landing
+  spot (downward drops land *after* the hovered row, upward *before*).
+- Reorder lives in `move_transform` (pure, unit-tested); the drop target in
+  `transform_drop_target` (nearest row; over the dragged row's own band or
+  outside the list = no move). Order is `Binding.transforms`, which serde
+  already persists — no format change.
+- Drag state (`BindingMatrixState::xf_drag`) clears on release and whenever
+  the matrix closes, so a stale drag can't commit a phantom move.
+- Files: `ui/panels/binding_matrix.rs` (+5 tests in `xf_reorder_tests`).
+
 ## Backlog — planned order
 
 Anchors are where the work lands; effort is rough (S/M/L).
 
-1. **Transform reorder by drag** (S/M) — transforms are a `Vec` in the
-   binding; the list rows are built in `binding_matrix.rs` (~2187–2310).
-   Make each row a drag source, drop on other rows reorders
-   `binding.transforms` (serde already persists order).
-2. **Custom S-Curve editor** (M) — `TransformDef::Curve` only offers six
+1. **Custom S-Curve editor** (M) — `TransformDef::Curve` only offers six
    named curves (`preset`… no: `transforms.rs` `CURVE_TYPES`, `apply_curve`).
    Add a custom variant (control points or sampled curve), draw it on an egui
    canvas with pointer editing, evaluate with monotone/Catmull-Rom
    interpolation in `apply_curve`. Keep named curves as presets of the editor.
-3. **Bind anything** (M) — particle-system knobs (obstacle threshold/
+2. **Bind anything** (M) — particle-system knobs (obstacle threshold/
    elasticity/mode, fluid/fluvid params, emit rate…) are not binding targets
    yet. Expose them as targets where the binding target registry lives
    (anchors: `binding_matrix.rs` target pickers, `bindings/` sources/targets).
-4. **Scenes tab: simple shapes** (M) — new "Shapes" family of effects: 2D SDF
+3. **Scenes tab: simple shapes** (M) — new "Shapes" family of effects: 2D SDF
    primitives (circle, ring, triangle, grid, star…) with per-shape params and
    audio reactivity. New WGSL shaders + JSON per the shader-authoring guide
    (`docs/TECHNICAL.md`); they show up in the catalog automatically.
-5. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
+4. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
    3D (Mandelbulb/Mandelbox style) and 2D SDF (Mandelbrot/Julia). Params:
    iterations, escape radius, color ramps, rotation/zoom, audio-bound.
-6. **Snowflake fractal** (S, on top of 5) — hexagonal-symmetry SDF variant
+5. **Snowflake fractal** (S, on top of 4) — hexagonal-symmetry SDF variant
    (Koch-style branching), its own params; can ship as a Shapes/fractal preset.
-7. **Render workspace: audio file → video** (L, mostly assembly) —
+6. **Render workspace: audio file → video** (L, mostly assembly) —
    - headless scene rendering exists (`--render-scene`, `--render-loop`,
      `headless/scene_renderer.rs`), recording/encoding exists
      (`recording/`, H.264/HEVC/AV1, MP4/MKV, hardware encode);
@@ -108,7 +119,7 @@ Anchors are where the work lands; effort is rough (S/M/L).
      together: pick audio file + preset/scene, resolution/fps/bitrate/codec/
      GPU, progress bar, output path. The offline driver pattern
      (`drive_with`) is the template for feeding a file through the live chain.
-8. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
+7. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
    scroll → step selection/value without clicking. Implement as central
    egui input handling (pointer-over-widget detection) rather than per widget.
 
@@ -128,5 +139,5 @@ Anchors are where the work lands; effort is rough (S/M/L).
   wiki edit pass.
 - Local gates: `cargo test --workspace --lib`,
   `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo fmt --all -- --check` — all green after batch 2 (1380 tests pass,
+  `cargo fmt --all -- --check` — all green after batch 3 (1385 tests pass,
   147 ignored).
