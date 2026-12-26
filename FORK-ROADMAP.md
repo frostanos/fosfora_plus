@@ -54,48 +54,62 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
   they come back with their preset's sidecar on an explicit save. Global
   bindings autosave themselves (bus debounce).
 
+## Done — batch 2
+
+### 1. Binding matrix: layer filter (ex-backlog #1)
+- New `LayerFilter` on `BindingMatrixState`: **Active layer** (default —
+  follows the stack's selection), **All layers** (the old everything-at-once
+  view), or a **pinned layer** (`Layer N • Effect`). Chosen through a combo
+  in the matrix header, next to Templates.
+- Cards, the target column and the in-card target pickers narrow together
+  (`target_in_layer_view`): layer-bound targets only on their layer;
+  layer-less ones (post-FX, particles, uniforms, transport…) always show.
+- Scope-tab counts follow the filter — the number is what clicking would show.
+- Focusing a layer-bound target on a hidden layer (Bind button, tour step)
+  pins the filter to that layer instead of focusing an invisible card.
+- Files: `ui/panels/binding_matrix.rs`, plus 4 tests in `layer_filter_tests`
+  (mode mapping, layer-less survival, focus-pinning, drawn-rows E2E).
+- Drive-by: `audio/key_sidecar.rs` — the module's only test is Linux-only,
+  so its `use super::*` was unused elsewhere and tripped
+  `clippy --all-targets -D warnings` on Windows; the import is cfg'd now.
+
 ## Backlog — planned order
 
 Anchors are where the work lands; effort is rough (S/M/L).
 
-1. **Binding matrix: layer filter** (M) — the matrix lists bindings of all
-   layers at once and gets unreadable fast. Add a layer selector (default:
-   the current stack layer; plus "All" = today's view). Also filter the
-   *target* pickers the same way. Anchors: `ui/panels/binding_matrix.rs`
-   (`BindingMatrixState`, scope tabs at ~243/468/1472), `BindingScope`.
-2. **Transform reorder by drag** (S/M) — transforms are a `Vec` in the
+1. **Transform reorder by drag** (S/M) — transforms are a `Vec` in the
    binding; the list rows are built in `binding_matrix.rs` (~2187–2310).
    Make each row a drag source, drop on other rows reorders
    `binding.transforms` (serde already persists order).
-3. **Custom S-Curve editor** (M) — `TransformDef::Curve` only offers six
+2. **Custom S-Curve editor** (M) — `TransformDef::Curve` only offers six
    named curves (`preset`… no: `transforms.rs` `CURVE_TYPES`, `apply_curve`).
    Add a custom variant (control points or sampled curve), draw it on an egui
    canvas with pointer editing, evaluate with monotone/Catmull-Rom
    interpolation in `apply_curve`. Keep named curves as presets of the editor.
-4. **Bind anything** (M) — particle-system knobs (obstacle threshold/
+3. **Bind anything** (M) — particle-system knobs (obstacle threshold/
    elasticity/mode, fluid/fluvid params, emit rate…) are not binding targets
    yet. Expose them as targets where the binding target registry lives
    (anchors: `binding_matrix.rs` target pickers, `bindings/` sources/targets).
-5. **Scenes tab: simple shapes** (M) — new "Shapes" family of effects: 2D SDF
+4. **Scenes tab: simple shapes** (M) — new "Shapes" family of effects: 2D SDF
    primitives (circle, ring, triangle, grid, star…) with per-shape params and
    audio reactivity. New WGSL shaders + JSON per the shader-authoring guide
    (`docs/TECHNICAL.md`); they show up in the catalog automatically.
-6. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
+5. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
    3D (Mandelbulb/Mandelbox style) and 2D SDF (Mandelbrot/Julia). Params:
    iterations, escape radius, color ramps, rotation/zoom, audio-bound.
-7. **Snowflake fractal** (S, on top of 6) — hexagonal-symmetry SDF variant
+6. **Snowflake fractal** (S, on top of 5) — hexagonal-symmetry SDF variant
    (Koch-style branching), its own params; can ship as a Shapes/fractal preset.
-8. **Render workspace: audio file → video** (L, mostly assembly) —
+7. **Render workspace: audio file → video** (L, mostly assembly) —
    - headless scene rendering exists (`--render-scene`, `--render-loop`,
      `headless/scene_renderer.rs`), recording/encoding exists
      (`recording/`, H.264/HEVC/AV1, MP4/MKV, hardware encode);
    - audio-file decode exists (`analyze/`, symphonia, `--analyze` driver);
-   - missing: a **Render** tab (4th workspace or a panel) tying them
+   - missing: a **Render** tab (4th workspace or panel) tying them
      together: pick audio file + preset/scene, resolution/fps/bitrate/codec/
      GPU, progress bar, output path. The offline driver pattern
      (`drive_with`) is the template for feeding a file through the live chain.
-9. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
-   scroll → step the selection/value without clicking. Implement as central
+8. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
+   scroll → step selection/value without clicking. Implement as central
    egui input handling (pointer-over-widget detection) rather than per widget.
 
 ## Housekeeping
@@ -112,5 +126,7 @@ Anchors are where the work lands; effort is rough (S/M/L).
   `fosfora-fork` skill.
 - The GitHub wiki (separate repo) mentions shortcuts too — update on next
   wiki edit pass.
-- `cargo test --lib` and `cargo fmt --check` are the local gates; both green
-  after batch 1 (1150 tests).
+- Local gates: `cargo test --workspace --lib`,
+  `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo fmt --all -- --check` — all green after batch 2 (1380 tests pass,
+  147 ignored).

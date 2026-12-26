@@ -23,6 +23,20 @@ pub enum ScopeTab {
     Global,
 }
 
+/// Which layer the matrix is about. The default follows the stack's selected
+/// layer; "All layers" is the old everything-at-once view; a pinned layer
+/// keeps showing one layer even when the stack moves on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum LayerFilter {
+    /// The stack's active layer — the default.
+    #[default]
+    Active,
+    /// Every layer's cards and targets.
+    All,
+    /// One fixed layer, independent of the stack selection.
+    Pinned(usize),
+}
+
 /// One end of a binding the user has clicked, waiting for the other.
 ///
 /// The two side columns used to be read-only meters: the only way to make a
@@ -39,6 +53,7 @@ pub enum ArmedEnd {
 pub struct BindingMatrixState {
     pub open: bool,
     pub scope_tab: ScopeTab,
+    pub layer_filter: LayerFilter,
     /// Half-finished binding: click a source then a target, or the reverse.
     pub armed: Option<ArmedEnd>,
     /// Case-insensitive row filters for the two side columns. Without these the
@@ -92,6 +107,7 @@ impl BindingMatrixState {
         Self {
             open: false,
             scope_tab: ScopeTab::Effect,
+            layer_filter: LayerFilter::Active,
             armed: None,
             source_filter: String::new(),
             target_filter: String::new(),
@@ -133,6 +149,22 @@ impl BindingMatrixState {
             cards_rect: Rect::NOTHING,
         }
     }
+
+    /// The layer the filter resolves to right now: `None` = every layer.
+    pub fn resolved_layer_filter(&self, info: &BindingPanelInfo) -> Option<usize> {
+        match self.layer_filter {
+            LayerFilter::All => None,
+            LayerFilter::Active => Some(info.active_layer),
+            LayerFilter::Pinned(i) => Some(i),
+        }
+    }
+}
+
+/// Whether a binding or target option survives the layer filter: targets
+/// with no layer of their own (post-FX, particles, uniforms, transport…)
+/// always show; layer-bound ones only on their layer.
+fn target_in_layer_view(target: &BindingTarget, layer: Option<usize>) -> bool {
+    layer.map_or(true, |l| target.layer().map_or(true, |tl| tl == l))
 }
 
 // ---------------------------------------------------------------------------
@@ -207,7 +239,7 @@ pub fn frame(
             effect,
             param,
         };
-        let opened = focus_target(state, bus, target);
+        let opened = focus_target(state, bus, &info, target);
         if arm_first {
             // The tour's pick-a-source step: its binding is the one the
             // control already has (back on the step, or made before the
@@ -224,10 +256,23 @@ pub fn frame(
 fn focus_target(
     state: &mut BindingMatrixState,
     bus: &BindingBus,
+    info: &BindingPanelInfo,
     target: BindingTarget,
 ) -> Option<BindingId> {
     state.source_filter.clear();
     state.target_filter.clear();
+    // A layer-bound target the filter hides would focus an invisible card:
+    // pin the filter to that layer, so what the click asked for is what shows.
+    if let Some(l) = target.layer() {
+        let shown = match state.layer_filter {
+            LayerFilter::All => true,
+            LayerFilter::Active => info.active_layer == l,
+            LayerFilter::Pinned(p) => p == l,
+        };
+        if !shown {
+            state.layer_filter = LayerFilter::Pinned(l);
+        }
+    }
     if let BindingTarget::Param { layer, effect, .. } = &target {
         state
             .expanded_target_groups
@@ -359,8 +404,14 @@ pub fn draw_binding_matrix(
                 draw_header(ui, state, bus, info);
                 ui.add_space(8.0);
 
-                // One target-option build per frame, shared by both columns.
-                let targets = build_target_options(info);
+                // One target-option build per frame, shared by both columns —
+                // narrowed by the layer filter, so the target column and the
+                // card pickers only offer what the current view is about.
+                let layer_view = state.resolved_layer_filter(info);
+                let targets: Vec<_> = build_target_options(info)
+                    .into_iter()
+                    .filter(|o| target_in_layer_view(&o.id, layer_view))
+                    .collect();
 
                 // On the tour's pick-a-source step, once its binding exists,
                 // a source click is that binding's new source.
@@ -638,15 +689,20 @@ fn draw_header(
                     .min_size(egui::vec2(60.0, 20.0)),
             )
         };
-        let (fx_on, gl_on) = bus.bindings.iter().fold((0usize, 0usize), |(f, g), b| {
-            if !b.enabled {
-                (f, g)
-            } else if b.scope == BindingScope::Preset {
-                (f + 1, g)
-            } else {
-                (f, g + 1)
-            }
-        });
+        // Tab counts follow the layer filter: the number is what clicking
+        // the tab would show, not a global total.
+        let layer_view = state.resolved_layer_filter(info);
+        let (fx_on, gl_on) = bus
+            .bindings
+            .iter()
+            .filter(|b| b.enabled && target_in_layer_view(&b.target, layer_view))
+            .fold((0usize, 0usize), |(f, g), b| {
+                if b.scope == BindingScope::Preset {
+                    (f + 1, g)
+                } else {
+                    (f, g + 1)
+                }
+            });
         // "Preset", not "Effect": these are saved with the preset, whichever
         // effects it runs (the scope has always been BindingScope::Preset).
         let fx_label = if fx_on > 0 {
@@ -694,6 +750,41 @@ fn draw_header(
                     }
                 }
             });
+
+        // Layer filter — whose cards and targets the matrix is about.
+        ui.add_space(8.0);
+        {
+            let selected_label = match state.layer_filter {
+                LayerFilter::Active => "Active layer".to_string(),
+                LayerFilter::All => "All layers".to_string(),
+                LayerFilter::Pinned(i) => match info.layers.iter().find(|l| l.index == i) {
+                    Some(l) if !l.effect_name.is_empty() => {
+                        format!("Layer {} \u{2022} {}", i + 1, l.effect_name)
+                    }
+                    _ => format!("Layer {}", i + 1),
+                },
+            };
+            let mut sel = state.layer_filter;
+            egui::ComboBox::from_id_salt("matrix_layer_filter")
+                .selected_text(RichText::new(&selected_label).size(SMALL_SIZE))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut sel, LayerFilter::Active, "Active layer")
+                        .on_hover_text("Follow the stack: show the selected layer's bindings");
+                    ui.selectable_value(&mut sel, LayerFilter::All, "All layers")
+                        .on_hover_text("Every layer's bindings and targets at once");
+                    ui.separator();
+                    for l in &info.layers {
+                        let label = if l.effect_name.is_empty() {
+                            format!("Layer {} \u{2022} no effect", l.index + 1)
+                        } else {
+                            format!("Layer {} \u{2022} {}", l.index + 1, l.effect_name)
+                        };
+                        ui.selectable_value(&mut sel, LayerFilter::Pinned(l.index), label)
+                            .on_hover_text("Pin the view to this layer");
+                    }
+                });
+            state.layer_filter = sel;
+        }
         let scope = fx.rect.union(gl.rect).union(templates.response.rect);
         crate::ui::tour::anchor(ui, crate::ui::tour::Anchor::MatrixScope, scope);
 
@@ -1475,10 +1566,11 @@ fn draw_center_column(
 
             // Group cards by target (untargeted last) so multiple bindings
             // driving one parameter sit together; ties keep id order.
+            let layer_view = state.resolved_layer_filter(info);
             let mut binding_meta: Vec<(bool, BindingTarget, String)> = bus
                 .bindings
                 .iter()
-                .filter(|b| b.scope == scope_filter)
+                .filter(|b| b.scope == scope_filter && target_in_layer_view(&b.target, layer_view))
                 .map(|b| (b.target.is_unset(), b.target.clone(), b.id.clone()))
                 .collect();
             binding_meta.sort();
@@ -1486,11 +1578,12 @@ fn draw_center_column(
 
             if binding_ids.is_empty() {
                 ui.add_space(20.0);
-                ui.label(
-                    RichText::new("No bindings in this scope")
-                        .size(SMALL_SIZE)
-                        .color(tc.text_secondary),
-                );
+                let msg = if layer_view.is_some() {
+                    "No bindings for this layer"
+                } else {
+                    "No bindings in this scope"
+                };
+                ui.label(RichText::new(msg).size(SMALL_SIZE).color(tc.text_secondary));
                 ui.add_space(8.0);
             }
 
@@ -3044,5 +3137,149 @@ mod layout_tests {
         assert!(list.len() > 30, "only {} texts in the list", list.len());
         let bad = collisions(&list);
         assert!(bad.is_empty(), "{bad:#?}");
+    }
+}
+
+#[cfg(test)]
+mod layer_filter_tests {
+    use super::*;
+    use crate::ui::shell_harness::ShellHarness;
+    use egui::{Id, Vec2};
+
+    fn info_with(active: usize) -> BindingPanelInfo {
+        BindingPanelInfo {
+            layers: vec![
+                LayerParamInfo {
+                    index: 0,
+                    effect_name: String::new(),
+                    param_names: vec![],
+                },
+                LayerParamInfo {
+                    index: 1,
+                    effect_name: "Effect 0".into(),
+                    param_names: vec!["flow_stretch".into()],
+                },
+            ],
+            active_layer: active,
+            layer_count: 2,
+            preset_name: String::new(),
+        }
+    }
+
+    #[test]
+    fn resolved_layer_filter_maps_the_three_modes() {
+        let info = info_with(1);
+        let mut state = BindingMatrixState::new();
+        assert_eq!(state.resolved_layer_filter(&info), Some(1)); // Active
+        state.layer_filter = LayerFilter::All;
+        assert_eq!(state.resolved_layer_filter(&info), None);
+        state.layer_filter = LayerFilter::Pinned(0);
+        assert_eq!(state.resolved_layer_filter(&info), Some(0));
+    }
+
+    #[test]
+    fn layerless_targets_survive_every_filter() {
+        let layerless = BindingTarget::GlobalMasterOpacity;
+        let on_layer = BindingTarget::Layer {
+            layer: 1,
+            field: LayerField::Opacity,
+        };
+        assert!(target_in_layer_view(&layerless, None));
+        assert!(target_in_layer_view(&layerless, Some(0)));
+        assert!(target_in_layer_view(&on_layer, Some(1)));
+        assert!(!target_in_layer_view(&on_layer, Some(0)));
+    }
+
+    #[test]
+    fn focusing_a_hidden_layer_pins_the_filter() {
+        let bus = BindingBus::new_isolated();
+        let info = info_with(0);
+        let mut state = BindingMatrixState::new();
+        let on_layer_two = BindingTarget::Param {
+            layer: 1,
+            effect: "Effect 0".into(),
+            param: "flow_stretch".into(),
+        };
+        let _ = focus_target(&mut state, &bus, &info, on_layer_two);
+        assert_eq!(state.layer_filter, LayerFilter::Pinned(1));
+
+        // A target on the active layer leaves the default alone.
+        let mut state2 = BindingMatrixState::new();
+        let own = BindingTarget::Layer {
+            layer: 0,
+            field: LayerField::Opacity,
+        };
+        let _ = focus_target(&mut state2, &bus, &info, own);
+        assert_eq!(state2.layer_filter, LayerFilter::Active);
+    }
+
+    #[test]
+    fn the_matrix_only_draws_the_filtered_layer() {
+        let mut harness = ShellHarness::new(Vec2::new(1206.0, 760.0));
+        harness.active_layer = ShellHarness::EFFECT_LAYER;
+        let on_layer_one = harness.bindings.add_binding(
+            "audio.loudness_trend".into(),
+            BindingTarget::Layer {
+                layer: 0,
+                field: LayerField::Opacity,
+            },
+            BindingScope::Preset,
+        );
+        let on_layer_two = harness.bindings.add_binding(
+            "audio.loudness_trend".into(),
+            BindingTarget::Param {
+                layer: 1,
+                effect: "Effect 0".into(),
+                param: "flow_stretch".into(),
+            },
+            BindingScope::Preset,
+        );
+        harness
+            .ctx
+            .data_mut(|d| d.insert_temp(Id::new("open_binding_matrix"), true));
+        harness.settle(5);
+
+        let drawn = |h: &mut ShellHarness| -> Vec<String> {
+            h.texts().into_iter().map(|(t, _, _)| t).collect()
+        };
+
+        // Default: the stack sits on layer 2, so only its card shows.
+        harness.matrix.expanded_binding_id = Some(on_layer_two);
+        harness.settle(3);
+        let texts = drawn(&mut harness);
+        assert!(
+            texts.contains(&"Loudness Trend \u{2192} L2 flow_stretch".to_string()),
+            "expanded card's name missing: {texts:?}"
+        );
+        assert!(!texts.contains(&"Loudness Trend \u{2192} L1 opacity".to_string()));
+
+        // Pinned to layer 1: the other card, and the first is gone.
+        harness.matrix.layer_filter = LayerFilter::Pinned(0);
+        harness.matrix.expanded_binding_id = Some(on_layer_one);
+        harness.settle(3);
+        let texts = drawn(&mut harness);
+        assert!(
+            texts.contains(&"Loudness Trend \u{2192} L1 opacity".to_string()),
+            "{texts:?}"
+        );
+        assert!(!texts.contains(&"Loudness Trend \u{2192} L2 flow_stretch".to_string()));
+
+        // All layers: both cards (compact rows truncate, so match prefixes).
+        harness.matrix.layer_filter = LayerFilter::All;
+        harness.matrix.expanded_binding_id = None;
+        harness.settle(3);
+        let texts = drawn(&mut harness);
+        assert!(
+            texts
+                .iter()
+                .any(|t| t.starts_with("Loudness Trend \u{2192} L1")),
+            "{texts:?}"
+        );
+        assert!(
+            texts
+                .iter()
+                .any(|t| t.starts_with("Loudness Trend \u{2192} L2")),
+            "{texts:?}"
+        );
     }
 }
