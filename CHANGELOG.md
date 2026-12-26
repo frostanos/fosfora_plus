@@ -6,6 +6,7 @@
 ## Unreleased
 
 ### Added
+- **Fractals — a raymarched Mandelbulb, plus 2D Mandelbrot and Julia.** One mode fader picks the set: a distance-estimated Mandelbulb rendered with an orbit camera, sun and rim shading, or escape-time plots of the Mandelbrot set and a Julia set with its own c-x/c-y faders. Detail, zoom, spin, tilt, hue, spread, escape radius and audio amount are faders; bass and kick pop the camera zoom, loudness lifts the brightness and the spectrum's centre drifts the hue. Found in the catalog's 3d family.
 - **Shapes — six geometric primitives as an effect.** Circle, ring, box, triangle, star and grid render as glowing 2D SDF shapes you steer by fader. Bass and kick swell them, loudness feeds the halo, and the spectrum's centre drifts the hue. Found in the catalog's Light and pattern family.
 - **The obstacle flow knobs can be bound.** On/off, speed, follow, eddies, smooth and detail are bind targets like every other particle knob. Bus values map onto the same ranges the panel sliders use, and unbinding hands a knob back to its slider at once.
 - **Hand-drawn curves for the S-curve transform.** The curve picker gains a "custom…" entry that opens a small canvas editor: drag points, double-click to add, right-click to remove. The curve is evaluated with monotone cubic interpolation (Fritsch–Carlson — no overshoot), and named curves stay available as presets: "custom…" starts from the shape you had selected.

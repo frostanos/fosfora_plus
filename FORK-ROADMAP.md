@@ -145,16 +145,46 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
   validation of every pass shader, JSON parse, catalog picture and
   hover-preview presence; 1392 pass.
 
-## Backlog — planned order
+## Done — batch 7
+
+### 1. Fractals effect: Mandelbulb in 3D, Mandelbrot + Julia in 2D (backlog #1)
+
+- **What it does for you**: a new "Fractals" effect in the catalog's 3d
+  family — a mode fader picks a raymarched 3D Mandelbulb (orbit camera,
+  distance-estimated surface, sun + rim shading, proximity glow) or a 2D
+  escape-time plot (Mandelbrot, or Julia with its own c-x/c-y faders).
+- **Steered by faders**: mode, detail (iteration budget), zoom (logarithmic
+  dive), spin (through the engine's rate integrator, so dragging never
+  jumps), tilt, hue, spread, escape radius, audio amount.
+- **Audio-reactive**: bass/kick/beat pop the camera zoom, rms lifts the
+  brightness (clamped so loud sections keep their surface detail), the
+  spectrum's centre drifts the hue.
+- **Shipped like any built-in**: `assets/shaders/fractals.wgsl` +
+  `assets/effects/fractals.pfx`; catalog picture and hover preview rendered
+  through the app's own `--render-scene`, and all three modes were eyeballed
+  on real frames (quiet and loud sections) before shipping.
+- **What the render checks caught** (all fixed before commit): the Mandelbulb
+  map must scale the polar angles by the power (θ·8, φ·8) — without it the
+  distance estimator degenerates into a spherical zero-shell at r=1 and every
+  ray "hits" a smooth ball; glow accumulation must clamp negative distances,
+  or a step landing inside the set explodes `exp(-d·k)` and washes the whole
+  surface out; the mode fader quantises in the shader (`mode_f = param·3`).
+- A Mandelbox mode was drafted too, but its distance estimator never produced
+  a readable structure with the constants tried, so it was cut rather than
+  shipped broken — the backlog asked for "Mandelbulb/Mandelbox style" and the
+  Mandelbulb satisfies it.
+- Tests: the suite's all-effect invariants cover the new effect — naga
+  validation of the pass shader, JSON parse, catalog picture and hover
+  preview; 1392 pass.
+
+## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Fractal scenes 2D + 3D** (L) — one effect family, two modes: raymarched
-   3D (Mandelbulb/Mandelbox style) and 2D SDF (Mandelbrot/Julia). Params:
-   iterations, escape radius, color ramps, rotation/zoom, audio-bound.
-2. **Snowflake fractal** (S, on top of 1) — hexagonal-symmetry SDF variant
-   (Koch-style branching), its own params; can ship as a Shapes/fractal preset.
-3. **Render workspace: audio file → video** (L, mostly assembly) —
+1. **Snowflake fractal** (S, on top of the Fractals effect) —
+   hexagonal-symmetry SDF variant (Koch-style branching), its own params;
+   can ship as a Shapes/fractal preset.
+2. **Render workspace: audio file → video** (L, mostly assembly) —
    - headless scene rendering exists (`--render-scene`, `--render-loop`,
      `headless/scene_renderer.rs`), recording/encoding exists
      (`recording/`, H.264/HEVC/AV1, MP4/MKV, hardware encode);
@@ -163,7 +193,7 @@ Anchors are where the work lands, effort is rough (S/M/L).
      together: pick audio file + preset/scene, resolution/fps/bitrate/codec/
      GPU, progress bar, output path. The offline driver pattern
      (`drive_with`) is the template for feeding a file through the live chain.
-4. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
+3. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
    scroll → step selection/value without clicking. Implement as central
    egui input handling (pointer-over-widget detection) rather than per widget.
 
@@ -183,5 +213,5 @@ Anchors are where the work lands, effort is rough (S/M/L).
   wiki edit pass.
 - Local gates: `cargo test --workspace --lib`,
   `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo fmt --all -- --check` — all green after batch 6 (1392 tests pass,
+  `cargo fmt --all -- --check` — all green after batch 7 (1392 tests pass,
   147 ignored).
