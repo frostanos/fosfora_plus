@@ -754,7 +754,7 @@ fn chain_line(
         if ui
             .add_enabled(
                 !touring,
-                egui::Button::new(egui::RichText::new("Edit chain  (C)").size(12.0)),
+                egui::Button::new(egui::RichText::new("Edit chain  (N)").size(12.0)),
             )
             .on_disabled_hover_text(tour::NOT_DURING)
             .clicked()

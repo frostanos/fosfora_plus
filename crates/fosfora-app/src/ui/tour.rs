@@ -275,7 +275,7 @@ const FIRST_RUN: &[Step] = &[
         title: "Shape it",
         body: "The inspector shows whatever you selected in the stack: how the layer \
                blends first, then the effect's own controls. After the tour, Edit chain \
-               (C) adds node effects to the layer.",
+               (N) adds node effects to the layer.",
         prepare: to_build,
         reveal: &[],
         modal: Modal::None,
@@ -406,7 +406,7 @@ const CHAINS: &[Step] = &[
         title: "A chain runs after the effect",
         body: "Each layer has a chain of trama nodes that work on its picture after its \
                effect: blur, kaleidoscope, color key, feedback and more. This line says \
-               what the chain holds. After the tour, Edit chain (C) opens it; the next \
+               what the chain holds. After the tour, Edit chain (N) opens it; the next \
                steps open it for you.",
         prepare: to_effect_layer,
         reveal: &[],

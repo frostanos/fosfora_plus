@@ -107,6 +107,7 @@ pub(super) fn draw(app: &mut App) {
     full_output_hint(app, ctx);
     crate::ui::panels::obstacle_panel::draw_depth_download_modal(ctx);
     quit_dialog(app, ctx);
+    save_as_dialog(app, ctx);
     app.egui_overlay.end_frame(&app.window);
 }
 
@@ -398,5 +399,78 @@ fn quit_dialog(app: &mut App, ctx: &egui::Context) {
     } else {
         // Clear the flag when dialog is dismissed
         ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::new("quit_dialog_shown")));
+    }
+}
+
+/// The "Save preset as…" dialog — Ctrl+S when there is no user preset to
+/// overwrite in place (a built-in is selected, or the session was never
+/// saved). Escape closes it via the keys.rs ladder; Enter saves.
+fn save_as_dialog(app: &mut App, ctx: &egui::Context) {
+    if !app.save_as_open {
+        ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::new("save_as_dialog_shown")));
+        return;
+    }
+    // Focus the name field once, when the dialog opens, so typing goes to
+    // it and not to a global shortcut underneath.
+    let shown_id = egui::Id::new("save_as_dialog_shown");
+    let was_shown: bool = ctx.data(|d| d.get_temp(shown_id).unwrap_or(false));
+    ctx.data_mut(|d| d.insert_temp(shown_id, true));
+
+    let tc = crate::ui::theme::colors::theme_colors(ctx);
+    let mut do_save = false;
+    let mut cancel = false;
+
+    egui::Window::new("Save preset as…")
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+        .show(ctx, |ui| {
+            ui.label(
+                egui::RichText::new("This state has no user preset to save into. Give it a name:")
+                    .size(12.0)
+                    .color(tc.text_secondary),
+            );
+            ui.add_space(8.0);
+            let edit = egui::TextEdit::singleline(&mut app.save_as_name)
+                .hint_text("Preset name")
+                .desired_width(300.0);
+            let edit_response = ui.add(edit);
+            if !was_shown {
+                edit_response.request_focus();
+            }
+            let enter = edit_response.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                let can_save = !app.save_as_name.trim().is_empty();
+                if ui
+                    .add_enabled(
+                        can_save,
+                        egui::Button::new("Save").min_size(egui::vec2(90.0, 0.0)),
+                    )
+                    .clicked()
+                    || enter
+                {
+                    do_save = true;
+                }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui
+                        .add(egui::Button::new("Cancel").min_size(egui::vec2(90.0, 0.0)))
+                        .clicked()
+                    {
+                        cancel = true;
+                    }
+                });
+            });
+        });
+
+    if cancel {
+        app.save_as_open = false;
+    }
+    if do_save {
+        let name = app.save_as_name.trim().to_string();
+        app.save_as_open = false;
+        if !name.is_empty() {
+            app.save_preset(&name);
+        }
     }
 }

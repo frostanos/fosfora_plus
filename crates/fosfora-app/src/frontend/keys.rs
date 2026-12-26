@@ -3,7 +3,21 @@
 use super::*;
 
 /// A key went down and the interface did not take it.
-pub(super) fn pressed(app: &mut App, key: KeyCode) {
+///
+/// `mods` is the modifier state tracked in `main.rs`. Chord keys belong to
+/// the OS or egui — the one exception is Ctrl+S (save), checked first.
+pub(super) fn pressed(app: &mut App, key: KeyCode, mods: Modifiers) {
+    // Ctrl+S: save the working state. The one chord the app owns.
+    if mods.ctrl && key == KeyCode::KeyS {
+        app.request_save();
+        return;
+    }
+    // Every other Ctrl/Alt/Super chord belongs to the OS or egui. The old
+    // handler ignored modifiers entirely, so Ctrl+C opened the chain
+    // editor on top of the copy. Shift changes nothing here and passes.
+    if mods.ctrl || mods.alt || mods.super_key {
+        return;
+    }
     // A tour takes every shortcut but Esc: each of them changes
     // the view a step describes (#3126).
     if key != KeyCode::Escape && crate::ui::tour::is_running(&app.egui_overlay.context()) {
@@ -42,6 +56,8 @@ pub(super) fn pressed(app: &mut App, key: KeyCode) {
                 // and ends itself; here it only must not quit.
             } else if app.trama.canvas_open {
                 app.trama.canvas_open = false;
+            } else if app.save_as_open {
+                app.save_as_open = false;
             } else if app.output_window.is_some() {
                 app.close_output_window();
             } else if !app.shader_editor.open {
@@ -83,9 +99,10 @@ pub(super) fn pressed(app: &mut App, key: KeyCode) {
                     app.trama.canvas_open = false;
                 }
             }
-        // The chain editor: C for chain, the word the interface
-        // uses (it was G before v2).
-        KeyCode::KeyC
+        // The chain editor: N for nodes, what the graph inside is made of.
+        // (C was the v2 key — it collided with Ctrl+C before modifiers were
+        // tracked; that chord now belongs to copy again. Before v2 it was G.)
+        KeyCode::KeyN
             if !app.shader_editor.open => {
                 app.trama.canvas_open = !app.trama.canvas_open;
                 if app.trama.canvas_open {

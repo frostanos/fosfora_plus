@@ -154,6 +154,8 @@ you're on as ray-marched fog instead of discrete points — the same simulation,
 | `D` | Show / hide the UI |
 | `F` | Fullscreen |
 | `B` | Binding matrix |
+| `N` | Chain editor (trama node graph) |
+| `Ctrl+S` | Save the working state as a preset |
 | `[` `]` | Previous / next layer |
 | `Space` | Next scene cue |
 | `T` | Play / pause the scene timeline |

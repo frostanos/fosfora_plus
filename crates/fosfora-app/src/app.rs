@@ -29,9 +29,9 @@ use crate::midi::clock::MidiClock;
 use crate::midi::types::TriggerAction;
 use crate::osc::OscSystem;
 use crate::params::{ParamStore, ParamValue};
-use crate::preset::PresetStore;
 use crate::preset::loader::{MediaDecodeResult, PresetLoader};
 use crate::preset::store::LayerPreset;
+use crate::preset::{Preset, PresetStore};
 use crate::scene::SceneStore;
 use crate::scene::timeline::{Timeline, TimelineEvent};
 use crate::scene::transition::TransitionRenderer;
@@ -254,6 +254,13 @@ pub struct App {
     pub binding_matrix: crate::ui::panels::binding_matrix::BindingMatrixState,
     // Quit confirmation
     pub quit_requested: bool,
+    /// "Save preset as…" dialog (Ctrl+S on a builtin or an unnamed session).
+    /// Owned by the interface, which draws it beside the quit dialog.
+    pub save_as_open: bool,
+    /// Name pre-filled into the save-as dialog's text field.
+    pub save_as_name: String,
+    /// When the next session autosave snapshot is due (see `preset::session`).
+    session_autosave_due: Instant,
     // Transient status error (displayed in status bar, auto-clears)
     pub status_error: Option<(String, Instant)>,
     // Webcam capture (feature-gated)
@@ -609,6 +616,21 @@ impl App {
         let binding_bus = BindingBus::new();
         let mut preset_store = PresetStore::new();
         preset_store.scan();
+
+        // Session restore: if the previous run ended without an explicit
+        // save (crash, force-quit), put the snapshotted working state back
+        // so the next launch continues from there. The snapshot stays on
+        // disk until an explicit save clears it.
+        let session_restore = crate::preset::session::load().and_then(|snap| {
+            if snap.preset.layers.is_empty() {
+                return None;
+            }
+            let name = snap
+                .preset_name
+                .unwrap_or_else(|| crate::preset::session::SESSION_PRESET_NAME.to_string());
+            let idx = preset_store.insert_session(&name, snap.preset);
+            Some((idx, name))
+        });
         let mut scene_store = SceneStore::new();
         scene_store.scan();
         let custom_themes =
@@ -749,6 +771,9 @@ impl App {
             chain_targets,
             binding_matrix: crate::ui::panels::binding_matrix::BindingMatrixState::new(),
             quit_requested: false,
+            save_as_open: false,
+            save_as_name: String::new(),
+            session_autosave_due: Instant::now(),
             status_error: None,
             #[cfg(feature = "webcam")]
             webcam_captures: Vec::new(),
@@ -776,6 +801,10 @@ impl App {
             gpu_profiler,
         };
         app.open_launch_stack();
+        if let Some((idx, name)) = session_restore {
+            log::info!("Restored session autosave as '{name}'");
+            app.load_preset_inner(idx);
+        }
         Ok(app)
     }
 
@@ -1014,6 +1043,20 @@ impl App {
         // so the six seconds start when there is a window to show them in.
         if let Some(msg) = self.shader_watcher.take_degraded_notice() {
             self.status_error = Some((msg, now));
+        }
+
+        // Session autosave: while the working state is dirty, snapshot it
+        // periodically so a crash or force-quit costs at most one interval
+        // of work. An explicit save clears the snapshot.
+        if now >= self.session_autosave_due {
+            self.session_autosave_due = now
+                + std::time::Duration::from_secs(crate::preset::session::AUTOSAVE_INTERVAL_SECS);
+            if self.preset_store.dirty {
+                let name = self.preset_store.current_name().map(str::to_string);
+                if let Err(e) = crate::preset::session::save(self.capture_preset(), name) {
+                    log::warn!("Session autosave failed: {e}");
+                }
+            }
         }
 
         // The macOS camera prompt was answered: add the layer that waited on it.
@@ -1405,8 +1448,9 @@ impl App {
             &mut self.master_postprocess_modulation,
         );
         self.binding_bus.save_if_dirty();
-        // A preset-scoped binding edit persists only on explicit preset save, so
-        // surface it as an unsaved change (mark_dirty no-ops with no preset loaded).
+        // A preset-scoped binding edit persists only on explicit preset save,
+        // so surface it as an unsaved change. mark_dirty works with no preset
+        // loaded either — the session autosave keys off it.
         if self.binding_bus.take_preset_scope_dirty() {
             self.preset_store.mark_dirty();
         }
@@ -3038,7 +3082,67 @@ impl App {
             .as_mut()
     }
 
+    /// Ctrl+S: save the working state.
+    ///
+    /// A named user preset is overwritten in place. A built-in — which
+    /// `PresetStore::save` refuses — or a session that was never saved opens
+    /// the save-as dialog instead, so no work is ever lost to a rejected name.
+    pub fn request_save(&mut self) {
+        if let Some(idx) = self.preset_store.current_preset {
+            if !self.preset_store.is_builtin(idx) {
+                if let Some((name, _)) = self.preset_store.presets.get(idx) {
+                    // A restored session that was never named must not be
+                    // persisted under the placeholder name silently — ask
+                    // for a real one instead.
+                    if !crate::preset::session::is_session_name(name) {
+                        let name = name.clone();
+                        self.save_preset(&name);
+                        return;
+                    }
+                }
+            }
+        }
+        // Pre-fill: the preset's own name when there is one to borrow, else empty.
+        self.save_as_name = self
+            .preset_store
+            .current_preset
+            .and_then(|idx| self.preset_store.presets.get(idx))
+            .map(|(name, _)| name.clone())
+            .unwrap_or_default();
+        self.save_as_open = true;
+    }
+
     pub fn save_preset(&mut self, name: &str) {
+        let preset = self.capture_preset();
+        if preset.layers.iter().all(|l| {
+            l.effect_name.is_empty() && l.media_path.is_none() && l.webcam_device.is_none()
+        }) {
+            log::warn!("No effects or media loaded, cannot save preset");
+            return;
+        }
+        match self.preset_store.save_preset_struct(name, &preset) {
+            Ok(idx) => {
+                log::info!("Saved preset '{}' at index {}", name, idx);
+                // Preset-scoped bindings go to their sidecar with the
+                // preset file; global bindings are always saved.
+                self.binding_bus.save_preset_bindings(name);
+                self.binding_bus.save_global();
+                self.binding_bus.preset_scope_dirty = false;
+                // The work now lives in a preset file — the session
+                // snapshot's job of protecting it is done.
+                crate::preset::session::clear();
+            }
+            Err(e) => {
+                log::error!("Failed to save preset: {e}");
+                self.status_error = Some((format!("Failed to save preset: {e}"), Instant::now()));
+            }
+        }
+    }
+
+    /// Capture the working state as a [`Preset`] — the same shape an explicit
+    /// save writes and the session autosave snapshots. Read-only: nothing is
+    /// mutated; the caller decides what to do with the result.
+    fn capture_preset(&self) -> Preset {
         let mut chains = crate::trama::persist::capture(&self.layer_stack, &self.trama);
         let mut layer_chains = std::mem::take(&mut chains.layers).into_iter();
         let layer_presets: Vec<LayerPreset> = self
@@ -3188,13 +3292,6 @@ impl App {
             })
             .collect();
 
-        if layer_presets.iter().all(|l| {
-            l.effect_name.is_empty() && l.media_path.is_none() && l.webcam_device.is_none()
-        }) {
-            log::warn!("No effects or media loaded, cannot save preset");
-            return;
-        }
-
         let postprocess = self.current_postprocess();
         // Volumetric (R3) is a global mode, not a per-layer property — persist
         // it at preset scope like `postprocess`.
@@ -3202,26 +3299,12 @@ impl App {
             enabled: self.volumetric_enabled,
             params: self.volumetric_params,
         });
-        match self.preset_store.save(
-            name,
-            layer_presets,
-            self.layer_stack.active_layer,
-            &postprocess,
+        Preset {
+            layers: layer_presets,
+            active_layer: self.layer_stack.active_layer,
+            postprocess,
             volumetric,
-            chains.master,
-        ) {
-            Ok(idx) => {
-                log::info!("Saved preset '{}' at index {}", name, idx);
-                // Save preset-scoped bindings as sidecar
-                self.binding_bus.save_preset_bindings(name);
-                self.binding_bus.save_global();
-                // Sidecar is now on disk — no longer an unsaved change.
-                self.binding_bus.preset_scope_dirty = false;
-            }
-            Err(e) => {
-                log::error!("Failed to save preset: {e}");
-                self.status_error = Some((format!("Failed to save preset: {e}"), Instant::now()));
-            }
+            master_chain: chains.master,
         }
     }
 

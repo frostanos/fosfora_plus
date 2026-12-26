@@ -33,6 +33,36 @@ use winit::window::{Fullscreen, Icon, Window, WindowAttributes, WindowId};
 use app::App;
 use effect::loader::EffectLoader;
 
+/// Keyboard modifier state for the app-level shortcut handler.
+///
+/// winit 0.30's `KeyEvent` carries no modifiers field, and the old handler
+/// ignored them entirely — Ctrl+C opened the chain editor on top of the
+/// copy. Tracked from the modifier keys' own press/release events instead;
+/// reset on focus loss so a key held while alt-tabbing away does not stick.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+struct Modifiers {
+    ctrl: bool,
+    alt: bool,
+    super_key: bool,
+    shift: bool,
+}
+
+impl Modifiers {
+    fn is_modifier_key(code: KeyCode) -> bool {
+        matches!(
+            code,
+            KeyCode::ControlLeft
+                | KeyCode::ControlRight
+                | KeyCode::AltLeft
+                | KeyCode::AltRight
+                | KeyCode::SuperLeft
+                | KeyCode::SuperRight
+                | KeyCode::ShiftLeft
+                | KeyCode::ShiftRight
+        )
+    }
+}
+
 struct FosforaApp {
     app: Option<App>,
     window: Option<Arc<Window>>,
@@ -44,6 +74,8 @@ struct FosforaApp {
     /// The GPU device was lost mid-run (driver reset, GPU removed). Same
     /// treatment as `init_failed`: exit, then a non-zero status.
     device_lost: bool,
+    /// Modifier keys currently held, for the global shortcut handler.
+    mods: Modifiers,
 }
 
 #[path = "frontend/interface.rs"]
@@ -135,6 +167,7 @@ impl FosforaApp {
             param_save_pending: None,
             init_failed: false,
             device_lost: false,
+            mods: Modifiers::default(),
         }
     }
 }
@@ -282,6 +315,37 @@ impl ApplicationHandler for FosforaApp {
             log::info!("EVENTLOG {event:?}");
         }
 
+        // Track modifier keys for the global shortcut handler. winit 0.30's
+        // KeyEvent has no modifiers field, so the state comes from the
+        // modifier keys' own press/release events. Done before the match
+        // because the KeyboardInput arm below only sees Pressed events.
+        if let WindowEvent::KeyboardInput {
+            event:
+                KeyEvent {
+                    physical_key: PhysicalKey::Code(code),
+                    state,
+                    ..
+                },
+            ..
+        } = &event
+        {
+            if Modifiers::is_modifier_key(*code) {
+                let held = *state == ElementState::Pressed;
+                match code {
+                    KeyCode::ControlLeft | KeyCode::ControlRight => self.mods.ctrl = held,
+                    KeyCode::AltLeft | KeyCode::AltRight => self.mods.alt = held,
+                    KeyCode::SuperLeft | KeyCode::SuperRight => self.mods.super_key = held,
+                    KeyCode::ShiftLeft | KeyCode::ShiftRight => self.mods.shift = held,
+                    _ => {}
+                }
+            }
+        }
+        // A modifier held while the window loses focus (alt-tab with Ctrl
+        // down) would otherwise stay "held" forever.
+        if matches!(event, WindowEvent::Focused(false)) {
+            self.mods = Modifiers::default();
+        }
+
         match event {
             WindowEvent::CloseRequested => {
                 app.quit_requested = true;
@@ -307,7 +371,7 @@ impl ApplicationHandler for FosforaApp {
                     },
                 ..
             } if !egui_consumed || !app.egui_overlay.wants_keyboard() => {
-                keys::pressed(app, key);
+                keys::pressed(app, key, self.mods);
             }
             WindowEvent::RedrawRequested => {
                 app.update();

@@ -31,7 +31,8 @@ Press **D** to hide or show the interface. Press **F** for fullscreen.
 | D                | Hide / show the interface                                   |
 | F                | Fullscreen                                                  |
 | B                | Binding matrix                                              |
-| C                | trama chain editor                                          |
+| N                | trama chain editor                                          |
+| Ctrl+S           | Save the working state as a preset (asks for a name when the current preset is a built-in or none) |
 | [ / ]            | Previous / next layer                                       |
 | Space            | Next cue (when the scene has cues)                          |
 | T                | Play / pause the scene (when it has cues)                   |

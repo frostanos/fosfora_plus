@@ -124,7 +124,7 @@ pub fn draw_status_bar(
         else {
             ui.add_space(4.0);
             ui.label(
-                RichText::new("B bindings · C chains · D hide interface · F fullscreen")
+                RichText::new("B bindings · N chains · Ctrl+S save · D hide interface")
                     .size(SMALL_SIZE)
                     .color(tc.text_secondary),
             );

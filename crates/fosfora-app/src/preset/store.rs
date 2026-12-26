@@ -243,11 +243,15 @@ impl PresetStore {
         index < self.builtin_count
     }
 
-    /// Mark the current preset as dirty (modified since last save/load).
+    /// Mark the working state as dirty (modified since the last save/load).
+    ///
+    /// Deliberately unconditional: an edit with no preset loaded is still an
+    /// edit — the session autosave keys off this flag to decide there is
+    /// work worth snapshotting, and the preset panel's amber pulse is only
+    /// as informative as this flag. The dirty *bar* (Reset/Update) stays
+    /// gated on a current preset in the panel itself.
     pub fn mark_dirty(&mut self) {
-        if self.current_preset.is_some() {
-            self.dirty = true;
-        }
+        self.dirty = true;
     }
 
     /// Get the name of the currently loaded preset, if any.
@@ -419,6 +423,22 @@ impl PresetStore {
         volumetric: Option<VolumetricPreset>,
         master_chain: Option<crate::trama::ser::ChainDoc>,
     ) -> Result<usize> {
+        let preset = Preset {
+            layers,
+            active_layer,
+            postprocess: postprocess.clone(),
+            volumetric,
+            master_chain,
+        };
+        self.save_preset_struct(name, &preset)
+    }
+
+    /// Save an already-built [`Preset`] under `name` — the working-state
+    /// capture (which the session autosave also uses) produces one of these
+    /// directly. Same rules as [`save`](Self::save): sanitize the name,
+    /// refuse built-in names, refuse content that will not parse back, write
+    /// atomically, rescan, and point `current_preset` at the result.
+    pub fn save_preset_struct(&mut self, name: &str, preset: &Preset) -> Result<usize> {
         let name = Self::sanitize_name(name);
         if name.is_empty() {
             anyhow::bail!("Preset name cannot be empty");
@@ -433,16 +453,8 @@ impl PresetStore {
         let dir = Self::presets_dir();
         std::fs::create_dir_all(&dir)?;
 
-        let preset = Preset {
-            layers,
-            active_layer,
-            postprocess: postprocess.clone(),
-            volumetric,
-            master_chain,
-        };
-
         let path = dir.join(format!("{name}.json"));
-        let json = Self::to_json_checked(&preset)?;
+        let json = Self::to_json_checked(preset)?;
         crate::paths::write_atomic(&path, &json)?;
         log::info!("Saved preset '{}' to {}", name, path.display());
 
@@ -452,6 +464,40 @@ impl PresetStore {
         self.current_preset = Some(idx);
         self.dirty = false;
         Ok(idx)
+    }
+
+    /// Put a restored session snapshot's preset into the store: replace the
+    /// entry of the same name if there is one, else append — keeping the
+    /// user section alphabetical, as [`scan`](Self::scan) leaves it. Returns
+    /// the index to load. Nothing touches disk: the snapshot is newer than
+    /// any file, and an explicit save is what writes one.
+    pub fn insert_session(&mut self, name: &str, preset: Preset) -> usize {
+        // A snapshot can only carry a name the store accepted before, which
+        // was never a built-in's — but a hand-edited file could, and
+        // restoring over a built-in would shadow it in the list.
+        let name = if self
+            .presets
+            .iter()
+            .take(self.builtin_count)
+            .any(|(n, _)| n == name)
+        {
+            super::session::SESSION_PRESET_NAME
+        } else {
+            name
+        };
+        if let Some(pos) = self.presets.iter().position(|(n, _)| n == name) {
+            self.presets[pos].1 = preset;
+            return pos;
+        }
+        self.presets.push((name.to_string(), preset));
+        let builtin = self.builtin_count;
+        let mut tail: Vec<(String, Preset)> = self.presets.drain(builtin..).collect();
+        tail.sort_by(|a, b| a.0.cmp(&b.0));
+        self.presets.extend(tail);
+        self.presets
+            .iter()
+            .position(|(n, _)| n == name)
+            .unwrap_or(builtin)
     }
 
     pub fn load(&self, index: usize) -> Option<&Preset> {
@@ -575,10 +621,13 @@ mod tests {
     }
 
     #[test]
-    fn mark_dirty_without_current_preset() {
+    fn mark_dirty_needs_no_current_preset() {
+        // The session autosave keys off `dirty` to decide there is work
+        // worth snapshotting — an edit with no preset loaded is still an
+        // edit. The panel's dirty *bar* gates itself on a current preset.
         let mut s = PresetStore::new();
         s.mark_dirty();
-        assert!(!s.dirty); // no current preset, so dirty stays false
+        assert!(s.dirty);
     }
 
     #[test]
@@ -602,6 +651,48 @@ mod tests {
         s.presets.push(("Test Preset".into(), preset));
         s.current_preset = Some(0);
         assert_eq!(s.current_name(), Some("Test Preset"));
+    }
+
+    fn empty_preset() -> Preset {
+        Preset {
+            layers: vec![],
+            active_layer: 0,
+            postprocess: PostProcessDef::default(),
+            volumetric: None,
+            master_chain: None,
+        }
+    }
+
+    /// The session-restore path: same name replaces in place, a new name is
+    /// appended with the user section kept alphabetical, and a name that
+    /// belongs to a built-in falls back to "(Session)" instead of shadowing
+    /// it (a hand-edited snapshot file could carry one).
+    #[test]
+    fn insert_session_replaces_appends_and_shields_builtins() {
+        let mut s = PresetStore::new();
+        s.builtin_count = 1;
+        s.presets.push(("Built".into(), empty_preset()));
+        s.presets.push(("Alpha".into(), empty_preset()));
+
+        // Same name: replaced in place, index returned, count unchanged.
+        let idx = s.insert_session("Alpha", empty_preset());
+        assert_eq!(s.presets[idx].0, "Alpha");
+        assert_eq!(s.presets.len(), 2);
+
+        // New name: appended, user section re-sorted (Alpha, Mid, Zeta).
+        s.insert_session("Zeta", empty_preset());
+        s.insert_session("Mid", empty_preset());
+        let user: Vec<&str> = s.presets.iter().skip(1).map(|(n, _)| n.as_str()).collect();
+        assert_eq!(user, ["Alpha", "Mid", "Zeta"]);
+
+        // Built-in name in a snapshot: never replaces the built-in.
+        let idx = s.insert_session("Built", empty_preset());
+        assert_eq!(
+            s.presets[idx].0,
+            crate::preset::session::SESSION_PRESET_NAME
+        );
+        assert_eq!(s.presets[0].0, "Built");
+        assert_eq!(s.presets.len(), 5);
     }
 
     // ---- Additional tests ----
