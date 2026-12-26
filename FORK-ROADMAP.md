@@ -109,10 +109,7 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Bind anything** (M) — particle-system knobs (obstacle threshold/
-   elasticity/mode, fluid/fluvid params, emit rate…) are not binding targets
-   yet. Expose them as targets where the binding target registry lives
-   (anchors: `binding_matrix.rs` target pickers, `bindings/` sources/targets).
+1. **Bind anything** (M) — investigation 2026-12-26: mostly already done. The obstacle/emit knobs ARE bind targets (`ParticleField` in `bindings/target_fields.rs`: emit_rate, obstacle_threshold/elasticity/mode; picker group "Particles" in `binding_helpers.rs::build_target_options`; `apply.rs::apply_particle`; catalog). Missing: the fluid knobs (`obstacle_fluid_enabled/params/coupling/grid`, `gpu/particle/system.rs` ~183-190) are command-only (`commands/obstacle.rs`). Plan: add `Option` fields to `ParticleModulation` (system.rs:62), merge with `unwrap_or(saved)` at the consumption sites (~2091 params ref, ~3408 enabled, ~3412 grid clamp 32..512; find coupling's), map normalized ranges in `apply.rs::apply_particle`, add `particle_label` entries. The round-trip test covers new variants automatically.
 2. **Scenes tab: simple shapes** (M) — new "Shapes" family of effects: 2D SDF
    primitives (circle, ring, triangle, grid, star…) with per-shape params and
    audio reactivity. New WGSL shaders + JSON per the shader-authoring guide
