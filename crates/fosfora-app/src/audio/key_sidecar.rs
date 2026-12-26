@@ -91,6 +91,9 @@ impl Drop for KeySidecar {
 
 #[cfg(test)]
 mod tests {
+    // The module's only test is Linux-only (`/dev/full`); elsewhere the glob
+    // import would sit unused and trip `-D warnings`.
+    #[cfg(target_os = "linux")]
     use super::*;
 
     /// A full disk must fail the run, not leave a truncated file behind an exit 0.
