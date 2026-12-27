@@ -2510,7 +2510,7 @@ fn draw_expanded_content(
                                                       lbl: &str|
                                      -> f32 {
                                         let mut v = val;
-                                        ui.add(
+                                        let resp = ui.add(
                                             egui::DragValue::new(&mut v)
                                                 .range(lo..=hi)
                                                 .speed(0.01)
@@ -2518,6 +2518,14 @@ fn draw_expanded_content(
                                                 .prefix(format!("{lbl}: "))
                                                 .min_decimals(1)
                                                 .update_while_editing(true),
+                                        );
+                                        crate::ui::widgets::alt_scroll_drag(
+                                            ui,
+                                            resp.rect,
+                                            &mut v,
+                                            lo,
+                                            hi,
+                                            (hi - lo) / 50.0,
                                         );
                                         v
                                     };
@@ -2652,7 +2660,7 @@ fn draw_transform_params_inline(
 ) {
     let small_drag = |ui: &mut egui::Ui, val: f32, lo: f32, hi: f32, label: &str| -> f32 {
         let mut v = val;
-        ui.add(
+        let resp = ui.add(
             egui::DragValue::new(&mut v)
                 .range(lo..=hi)
                 .speed(0.01)
@@ -2660,21 +2668,23 @@ fn draw_transform_params_inline(
                 .prefix(format!("{label}: "))
                 .min_decimals(1)
                 .update_while_editing(true),
-        )
-        .on_hover_text(label);
+        );
+        crate::ui::widgets::alt_scroll_drag(ui, resp.rect, &mut v, lo, hi, (hi - lo) / 50.0);
+        resp.on_hover_text(label);
         v
     };
 
     let small_drag_int = |ui: &mut egui::Ui, val: u32, lo: u32, hi: u32, label: &str| -> u32 {
         let mut v = val as i32;
-        ui.add(
+        let resp = ui.add(
             egui::DragValue::new(&mut v)
                 .range(lo as i32..=hi as i32)
                 .speed(0.1)
                 .prefix(format!("{label}: "))
                 .update_while_editing(true),
-        )
-        .on_hover_text(label);
+        );
+        crate::ui::widgets::alt_scroll_drag_i32(ui, resp.rect, &mut v, lo as i32, hi as i32, 1);
+        resp.on_hover_text(label);
         v.max(lo as i32) as u32
     };
 

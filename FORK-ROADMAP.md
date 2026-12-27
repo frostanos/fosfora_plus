@@ -282,18 +282,45 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
 - Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
   feature sets; fmt clean.
 
+## Done — batch 12
+
+### 1. Alt+scroll cycles the dropdowns and steps the integer drag values
+
+- **What it does for you**: hold Alt over a closed dropdown and scroll — the
+  selection cycles without opening the popup. Wired: the render panel's
+  preset, codec, resolution, frame rate and container pickers, the morph
+  blend source and destination, and the blend-mode picker. Over the setup
+  port/rate drag values and the binding-matrix transform sliders, Alt+scroll
+  steps by whole units (ports by 1, rate by 1 Hz, transform values by a
+  fiftieth of their range).
+- **Central**: `widgets::alt_scroll_combo(ui, rect, count, idx)` — wraps
+  `alt_scroll_step`, cycles the zero-based index with wraparound. The
+  integer variants `alt_scroll_drag_u16`/`_u32`/`_i32` clamp in their own
+  type; the binding-matrix `small_drag` closures call the f32 variant
+  directly.
+- The particle pose slider stays out: a commit re-rasterizes 2048², and a
+  scroll gesture would fire one commit per frame until it gets throttling.
+  The `combo_row` helper (audio tempo, helix, lattice) returns no rect and
+  knows no option count, so its sites need a variant first; the cue-strip
+  `live_drag` sites are generic over `Numeric`, which has no arithmetic.
+- The shell "v-slider" noted in batch 11 turned out to be a layout
+  measurement pass (`row_extent`), not a user-facing control.
+- Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
+  feature sets; fmt clean.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Alt+scroll for the combos and the remaining drag values** (M, remainder
-   of the old Alt+scroll item) — the sliders are wired (batch 11: effect
-   parameters, obstacle, media, layer opacity/displace, particle video +
-   morph hold); remaining: the combos (render panel, particle blend src/dst,
-   `combo_row` sites) and the integer drag values (setup port/rate,
-   cue_strip beats/transition/hold via `live_drag`, binding_matrix values),
-   plus the particle pose slider (needs commit throttling) and the shell
-   v-slider.
+1. **Alt+scroll for the last dropdown and drag-value stragglers** (S,
+   remainder of the old Alt+scroll item) — done: sliders (batch 11) and the
+   render/blend/morph dropdowns plus the setup and binding-matrix drag
+   values (batch 12). Remaining: the `combo_row` sites (audio tempo, helix,
+   lattice — the helper returns no rect and knows no option count, so it
+   needs a variant), the cue-strip `live_drag` sites (beats/transition/hold
+   — generic over `Numeric`, which has no arithmetic), and the particle pose
+   slider (needs commit throttling; a scroll would re-rasterize 2048² per
+   frame).
 
 ## Housekeeping
 

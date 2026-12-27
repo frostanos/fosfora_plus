@@ -57,7 +57,7 @@ pub fn draw_render_panel(ui: &mut egui::Ui, info: &RenderInfo) {
             RenderSource::SceneDir(_) => "—",
         };
         let mut picked = None;
-        egui::ComboBox::from_id_salt("v2_render_preset")
+        let combo = egui::ComboBox::from_id_salt("v2_render_preset")
             .selected_text(RichText::new(format!("Preset: {selected}")).size(SMALL_SIZE))
             .show_ui(ui, |ui| {
                 for (i, name) in info.presets.iter().enumerate() {
@@ -72,6 +72,14 @@ pub fn draw_render_panel(ui: &mut egui::Ui, info: &RenderInfo) {
             });
         if let Some(i) = picked {
             send(ui.ctx(), RenderCommand::PickPreset(i));
+        }
+        // Alt+scroll cycles the preset list without opening the popup.
+        let mut sel = match &info.source {
+            RenderSource::Preset(i) => *i,
+            _ => 0,
+        };
+        if widgets::alt_scroll_combo(ui, combo.response.rect, info.presets.len(), &mut sel) {
+            send(ui.ctx(), RenderCommand::PickPreset(sel));
         }
         if ui
             .button(RichText::new("Scene directory…").size(SMALL_SIZE))
@@ -204,7 +212,7 @@ fn settings_rows(ui: &mut egui::Ui, config: &RecordingConfig) {
     ui.horizontal(|ui| {
         ui.label(RichText::new("Codec").size(SMALL_SIZE));
         let mut picked = None;
-        egui::ComboBox::from_id_salt("v2_render_codec")
+        let combo = egui::ComboBox::from_id_salt("v2_render_codec")
             .selected_text(RichText::new(config.codec.display_name()).size(SMALL_SIZE))
             .show_ui(ui, |ui| {
                 for c in VideoCodec::ALL {
@@ -222,12 +230,18 @@ fn settings_rows(ui: &mut egui::Ui, config: &RecordingConfig) {
         if let Some(c) = picked {
             send(ui.ctx(), RecordingSetting::Codec(c));
         }
+        // Alt+scroll cycles the codec list.
+        let all = VideoCodec::ALL;
+        let mut sel = all.iter().position(|c| *c == config.codec).unwrap_or(0);
+        if widgets::alt_scroll_combo(ui, combo.response.rect, all.len(), &mut sel) {
+            send(ui.ctx(), RecordingSetting::Codec(all[sel]));
+        }
     });
 
     ui.horizontal(|ui| {
         ui.label(RichText::new("Resolution").size(SMALL_SIZE));
         let mut picked = None;
-        egui::ComboBox::from_id_salt("v2_render_res")
+        let combo = egui::ComboBox::from_id_salt("v2_render_res")
             .selected_text(RichText::new(config.resolution.display_name()).size(SMALL_SIZE))
             .show_ui(ui, |ui| {
                 for r in OutputResolution::ALL {
@@ -245,12 +259,21 @@ fn settings_rows(ui: &mut egui::Ui, config: &RecordingConfig) {
         if let Some(r) = picked {
             send(ui.ctx(), RecordingSetting::Resolution(r));
         }
+        // Alt+scroll cycles the resolution list.
+        let all = OutputResolution::ALL;
+        let mut sel = all
+            .iter()
+            .position(|r| *r == config.resolution)
+            .unwrap_or(0);
+        if widgets::alt_scroll_combo(ui, combo.response.rect, all.len(), &mut sel) {
+            send(ui.ctx(), RecordingSetting::Resolution(all[sel]));
+        }
     });
 
     ui.horizontal(|ui| {
         ui.label(RichText::new("Frame rate").size(SMALL_SIZE));
         let mut picked = None;
-        egui::ComboBox::from_id_salt("v2_render_fps")
+        let combo = egui::ComboBox::from_id_salt("v2_render_fps")
             .selected_text(RichText::new(format!("{} fps", config.fps)).size(SMALL_SIZE))
             .show_ui(ui, |ui| {
                 for f in [24u32, 30, 60] {
@@ -268,12 +291,18 @@ fn settings_rows(ui: &mut egui::Ui, config: &RecordingConfig) {
         if let Some(f) = picked {
             send(ui.ctx(), RecordingSetting::Fps(f));
         }
+        // Alt+scroll cycles the frame-rate list.
+        let all = [24u32, 30, 60];
+        let mut sel = all.iter().position(|&f| f == config.fps).unwrap_or(0);
+        if widgets::alt_scroll_combo(ui, combo.response.rect, all.len(), &mut sel) {
+            send(ui.ctx(), RecordingSetting::Fps(all[sel]));
+        }
     });
 
     ui.horizontal(|ui| {
         ui.label(RichText::new("Container").size(SMALL_SIZE));
         let mut picked = None;
-        egui::ComboBox::from_id_salt("v2_render_container")
+        let combo = egui::ComboBox::from_id_salt("v2_render_container")
             .selected_text(RichText::new(config.container.display_name()).size(SMALL_SIZE))
             .show_ui(ui, |ui| {
                 for c in Container::ALL {
@@ -290,6 +319,12 @@ fn settings_rows(ui: &mut egui::Ui, config: &RecordingConfig) {
             });
         if let Some(c) = picked {
             send(ui.ctx(), RecordingSetting::Container(c));
+        }
+        // Alt+scroll cycles the container list.
+        let all = Container::ALL;
+        let mut sel = all.iter().position(|c| *c == config.container).unwrap_or(0);
+        if widgets::alt_scroll_combo(ui, combo.response.rect, all.len(), &mut sel) {
+            send(ui.ctx(), RecordingSetting::Container(all[sel]));
         }
     });
 

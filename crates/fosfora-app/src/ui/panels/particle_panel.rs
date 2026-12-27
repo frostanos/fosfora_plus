@@ -792,7 +792,7 @@ pub fn draw_particle_panel(ui: &mut Ui, info: &ParticleInfo) {
 
                 // Source picker
                 let mut src = info.morph_source_index;
-                egui::ComboBox::from_id_salt("morph_blend_src")
+                let combo = egui::ComboBox::from_id_salt("morph_blend_src")
                     .selected_text(RichText::new(&src_label).size(SMALL_SIZE - 1.0))
                     .width(50.0)
                     .show_ui(ui, |ui| {
@@ -807,6 +807,16 @@ pub fn draw_particle_panel(ui: &mut Ui, info: &ParticleInfo) {
                             }
                         }
                     });
+                // Alt+scroll cycles the source list.
+                let mut sel = src as usize;
+                if crate::ui::widgets::alt_scroll_combo(
+                    ui,
+                    combo.response.rect,
+                    info.morph_target_count as usize,
+                    &mut sel,
+                ) {
+                    src = sel as _;
+                }
 
                 // Progress slider
                 let mut progress = info.morph_progress;
@@ -818,7 +828,7 @@ pub fn draw_particle_panel(ui: &mut Ui, info: &ParticleInfo) {
 
                 // Dest picker
                 let mut dst = info.morph_dest_index;
-                egui::ComboBox::from_id_salt("morph_blend_dst")
+                let combo = egui::ComboBox::from_id_salt("morph_blend_dst")
                     .selected_text(RichText::new(&dst_label).size(SMALL_SIZE - 1.0))
                     .width(50.0)
                     .show_ui(ui, |ui| {
@@ -833,6 +843,16 @@ pub fn draw_particle_panel(ui: &mut Ui, info: &ParticleInfo) {
                             }
                         }
                     });
+                // Alt+scroll cycles the destination list.
+                let mut sel = dst as usize;
+                if crate::ui::widgets::alt_scroll_combo(
+                    ui,
+                    combo.response.rect,
+                    info.morph_target_count as usize,
+                    &mut sel,
+                ) {
+                    dst = sel as _;
+                }
 
                 // Emit changes
                 if r.dragged() || r.changed() {

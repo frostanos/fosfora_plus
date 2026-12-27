@@ -146,14 +146,15 @@ fn osc_block(ui: &mut Ui, osc: &mut OscSystem) {
         |ui| {
             kit::row(ui, "Listen on port", |ui| {
                 let mut port = osc.config.rx_port;
-                if ui
-                    .add(
-                        egui::DragValue::new(&mut port)
-                            .range(1024..=65535)
-                            .speed(1.0),
-                    )
-                    .changed()
-                {
+                let resp = ui.add(
+                    egui::DragValue::new(&mut port)
+                        .range(1024..=65535)
+                        .speed(1.0),
+                );
+                let stepped = crate::ui::widgets::alt_scroll_drag_u16(
+                    ui, resp.rect, &mut port, 1024, 65535, 1,
+                );
+                if resp.changed() || stepped {
                     osc.config.rx_port = port;
                     osc.config.save();
                     osc.restart_receiver();
@@ -207,13 +208,15 @@ fn osc_block(ui: &mut Ui, osc: &mut OscSystem) {
                     .changed();
                 ui.label(RichText::new("port").size(kit::LABEL_SIZE));
                 let mut port = osc.config.tx_port;
-                let port_changed = ui
-                    .add(
-                        egui::DragValue::new(&mut port)
-                            .range(1024..=65535)
-                            .speed(1.0),
-                    )
-                    .changed();
+                let resp = ui.add(
+                    egui::DragValue::new(&mut port)
+                        .range(1024..=65535)
+                        .speed(1.0),
+                );
+                let stepped = crate::ui::widgets::alt_scroll_drag_u16(
+                    ui, resp.rect, &mut port, 1024, 65535, 1,
+                );
+                let port_changed = resp.changed() || stepped;
                 if host_changed || port_changed {
                     osc.config.tx_host = host;
                     osc.config.tx_port = port;
@@ -226,10 +229,10 @@ fn osc_block(ui: &mut Ui, osc: &mut OscSystem) {
             });
             kit::row(ui, "Rate", |ui| {
                 let mut rate = osc.config.tx_rate_hz;
-                if ui
-                    .add(egui::DragValue::new(&mut rate).range(1..=120).speed(1.0))
-                    .changed()
-                {
+                let resp = ui.add(egui::DragValue::new(&mut rate).range(1..=120).speed(1.0));
+                let stepped =
+                    crate::ui::widgets::alt_scroll_drag_u32(ui, resp.rect, &mut rate, 1, 120, 1);
+                if resp.changed() || stepped {
                     osc.config.tx_rate_hz = rate;
                     osc.config.save();
                 }
@@ -270,14 +273,15 @@ fn web_block(ui: &mut Ui, web: &mut WebSystem) {
         |ui| {
             kit::row(ui, "Port", |ui| {
                 let mut port = web.config.port;
-                if ui
-                    .add(
-                        egui::DragValue::new(&mut port)
-                            .range(1024..=65535)
-                            .speed(1.0),
-                    )
-                    .changed()
-                {
+                let resp = ui.add(
+                    egui::DragValue::new(&mut port)
+                        .range(1024..=65535)
+                        .speed(1.0),
+                );
+                let stepped = crate::ui::widgets::alt_scroll_drag_u16(
+                    ui, resp.rect, &mut port, 1024, 65535, 1,
+                );
+                if resp.changed() || stepped {
                     web.config.port = port;
                     web.config.save();
                     web.restart_server();

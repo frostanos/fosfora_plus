@@ -216,6 +216,80 @@ pub fn alt_scroll_slider64(ui: &Ui, rect: egui::Rect, val: &mut f64, lo: f64, hi
     true
 }
 
+/// Alt+scroll over a closed combo cycles the selection: up scrolls to the
+/// next option, down to the previous one, wrapping around. `count` is the
+/// number of options and `idx` the zero-based selection; returns true when
+/// the selection moved.
+pub fn alt_scroll_combo(ui: &Ui, rect: egui::Rect, count: usize, idx: &mut usize) -> bool {
+    let Some(dir) = alt_scroll_step(ui, rect) else {
+        return false;
+    };
+    if count == 0 {
+        return false;
+    }
+    let n = count as i64;
+    let mut i = *idx as i64;
+    i = if dir > 0 {
+        (i + 1).rem_euclid(n)
+    } else {
+        (i - 1).rem_euclid(n)
+    };
+    *idx = i as usize;
+    true
+}
+
+/// [`alt_scroll_drag`] for u16 drag values — the ports step by whole ports;
+/// a fiftieth of the port range would jump over a thousand at a time.
+pub fn alt_scroll_drag_u16(
+    ui: &Ui,
+    rect: egui::Rect,
+    val: &mut u16,
+    lo: u16,
+    hi: u16,
+    step: u16,
+) -> bool {
+    let Some(dir) = alt_scroll_step(ui, rect) else {
+        return false;
+    };
+    let delta = if dir > 0 { step as i32 } else { -(step as i32) };
+    *val = (*val as i32 + delta).clamp(lo as i32, hi as i32) as u16;
+    true
+}
+
+/// [`alt_scroll_drag`] for u32 drag values (the OSC rate).
+pub fn alt_scroll_drag_u32(
+    ui: &Ui,
+    rect: egui::Rect,
+    val: &mut u32,
+    lo: u32,
+    hi: u32,
+    step: u32,
+) -> bool {
+    let Some(dir) = alt_scroll_step(ui, rect) else {
+        return false;
+    };
+    let delta = if dir > 0 { step as i64 } else { -(step as i64) };
+    *val = (*val as i64 + delta).clamp(lo as i64, hi as i64) as u32;
+    true
+}
+
+/// [`alt_scroll_drag`] for the i32 drag values the binding matrix uses.
+pub fn alt_scroll_drag_i32(
+    ui: &Ui,
+    rect: egui::Rect,
+    val: &mut i32,
+    lo: i32,
+    hi: i32,
+    step: i32,
+) -> bool {
+    let Some(dir) = alt_scroll_step(ui, rect) else {
+        return false;
+    };
+    let delta = if dir > 0 { step } else { -step };
+    *val = (*val + delta).clamp(lo, hi);
+    true
+}
+
 /// Collapsible section with card styling.
 /// Returns the inner `Ui` response if the section is open.
 pub fn section(

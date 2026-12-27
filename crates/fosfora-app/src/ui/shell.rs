@@ -933,7 +933,7 @@ fn blend_controls(ui: &mut egui::Ui, layer: &crate::gpu::layer::LayerInfo, i: us
     ui.add_enabled_ui(!layer.locked, |ui| {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new("Mode").size(13.0));
-            egui::ComboBox::from_id_salt("v2_blend_mode")
+            let combo = egui::ComboBox::from_id_salt("v2_blend_mode")
                 .selected_text(layer.blend_mode.display_name())
                 .width(180.0)
                 .show_ui(ui, |ui| {
@@ -950,6 +950,20 @@ fn blend_controls(ui: &mut egui::Ui, layer: &crate::gpu::layer::LayerInfo, i: us
                         }
                     }
                 });
+            // Alt+scroll cycles the blend modes.
+            let modes = BlendMode::MENU;
+            let mut sel = modes
+                .iter()
+                .position(|&m| m == layer.blend_mode)
+                .unwrap_or(0);
+            if crate::ui::widgets::alt_scroll_combo(
+                ui,
+                combo.response.rect,
+                modes.len(),
+                &mut sel,
+            ) {
+                commands::send(ui.ctx(), LayerCommand::SetBlend(modes[sel]));
+            }
             ui.add_space(12.0);
             let mut visible = layer.enabled;
             if ui.checkbox(&mut visible, "Visible").changed() {
