@@ -327,17 +327,27 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
 - Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
   feature sets; fmt clean.
 
+## Done — batch 14
+
+### Alt+scroll for the remaining dropdowns (backlog item 1 — backlog now clear)
+
+- **What it does for you**: hold Alt over any remaining closed dropdown —
+  audio tempo preset, helix and lattice grid resolution, lattice rule,
+  neighbourhood, boundary, domain and seed shape, obstacle mode, fit and
+  solver grid — and scroll cycles the options without opening the popup.
+- `rows::combo_row_rect` returns the button rect; each site derives the
+  current index from its own state and applies a cycle through the existing
+  command path. The old `combo_row` stays for the trama inspector.
+- The obstacle mode combo was a bare `ComboBox`; its options moved into a
+  local array so the popup and the cycle share one list.
+- Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
+  feature sets; fmt clean.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Alt+scroll for the `combo_row` dropdowns** (M, remainder of the old
-   Alt+scroll item) — done: sliders (batch 11), the render/blend/morph
-   dropdowns plus the setup and binding-matrix drag values (batch 12), and
-   the cue-strip numbers plus the model pose (batch 13). Remaining: the
-   `combo_row` sites (audio tempo, helix, lattice, obstacle — the helper
-   returns no rect and knows no option count, so it needs a variant that
-   draws the list and cycles it).
+_Backlog clear — every wishlist item is done (batches 1–14)._
 
 ## Housekeeping
 

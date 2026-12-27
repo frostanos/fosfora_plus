@@ -42,7 +42,7 @@ pub fn draw_lattice_panel(ui: &mut Ui, info: &LatticeInfo) {
     } else {
         preset_name
     };
-    rows::combo_row(ui, "lattice_preset", "Rule", None, label, |ui| {
+    let preset_rect = rows::combo_row_rect(ui, "lattice_preset", "Rule", None, label, |ui| {
         for (i, (name, _)) in PRESET_RULES.iter().enumerate() {
             let sel = !p.manual_masks && p.rule_preset == i as u32;
             if ui.selectable_label(sel, *name).clicked() {
@@ -52,9 +52,16 @@ pub fn draw_lattice_panel(ui: &mut Ui, info: &LatticeInfo) {
             }
         }
     });
+    // Alt+scroll cycles the rule presets.
+    let mut sel = p.rule_preset.min(PRESET_RULES.len() as u32 - 1) as usize;
+    if crate::ui::widgets::alt_scroll_combo(ui, preset_rect, PRESET_RULES.len(), &mut sel) {
+        p.apply_preset(sel as u32);
+        changed = true;
+        reseed = true;
+    }
 
     // Grid resolution (rebuilds + reseeds on change).
-    rows::combo_row(
+    let gridres_rect = rows::combo_row_rect(
         ui,
         "lattice_gridres",
         "Grid size",
@@ -72,6 +79,16 @@ pub fn draw_lattice_panel(ui: &mut Ui, info: &LatticeInfo) {
             }
         },
     );
+    // Alt+scroll cycles the grid resolutions.
+    let mut sel = GRID_RES_CHOICES
+        .iter()
+        .position(|&r| r == p.grid_res)
+        .unwrap_or(0);
+    if crate::ui::widgets::alt_scroll_combo(ui, gridres_rect, GRID_RES_CHOICES.len(), &mut sel) {
+        p.grid_res = GRID_RES_CHOICES[sel];
+        changed = true;
+        reseed = true;
+    }
 
     ui.add_space(2.0);
     ui.horizontal(|ui| {
@@ -128,25 +145,39 @@ pub fn draw_lattice_panel(ui: &mut Ui, info: &LatticeInfo) {
                 .changed;
             let nb = ["Moore (26)", "Von Neumann (6)"];
             let cur = (p.neighborhood.min(1)) as usize;
-            rows::combo_row(ui, "lattice_nbhd", "Neighbourhood", None, nb[cur], |ui| {
-                for (i, m) in nb.iter().enumerate() {
-                    if ui
-                        .selectable_value(&mut p.neighborhood, i as u32, *m)
-                        .changed()
-                    {
-                        changed = true;
+            let nbhd_rect =
+                rows::combo_row_rect(ui, "lattice_nbhd", "Neighbourhood", None, nb[cur], |ui| {
+                    for (i, m) in nb.iter().enumerate() {
+                        if ui
+                            .selectable_value(&mut p.neighborhood, i as u32, *m)
+                            .changed()
+                        {
+                            changed = true;
+                        }
                     }
-                }
-            });
+                });
+            // Alt+scroll cycles the neighbourhood.
+            let mut sel = cur;
+            if crate::ui::widgets::alt_scroll_combo(ui, nbhd_rect, nb.len(), &mut sel) {
+                p.neighborhood = sel as u32;
+                changed = true;
+            }
             let bnd = ["Wrap", "Dead border"];
             let cur = (p.boundary.min(1)) as usize;
-            rows::combo_row(ui, "lattice_boundary", "Boundary", None, bnd[cur], |ui| {
-                for (i, m) in bnd.iter().enumerate() {
-                    if ui.selectable_value(&mut p.boundary, i as u32, *m).changed() {
-                        changed = true;
+            let bnd_rect =
+                rows::combo_row_rect(ui, "lattice_boundary", "Boundary", None, bnd[cur], |ui| {
+                    for (i, m) in bnd.iter().enumerate() {
+                        if ui.selectable_value(&mut p.boundary, i as u32, *m).changed() {
+                            changed = true;
+                        }
                     }
-                }
-            });
+                });
+            // Alt+scroll cycles the boundary.
+            let mut sel = cur;
+            if crate::ui::widgets::alt_scroll_combo(ui, bnd_rect, bnd.len(), &mut sel) {
+                p.boundary = sel as u32;
+                changed = true;
+            }
         },
     );
 
@@ -161,7 +192,7 @@ pub fn draw_lattice_panel(ui: &mut Ui, info: &LatticeInfo) {
         |ui| {
             let modes = ["Cube", "Sphere"];
             let cur = (p.domain_mode.min(1)) as usize;
-            rows::combo_row(
+            let domain_rect = rows::combo_row_rect(
                 ui,
                 "lattice_domain",
                 "Domain",
@@ -178,6 +209,12 @@ pub fn draw_lattice_panel(ui: &mut Ui, info: &LatticeInfo) {
                     }
                 },
             );
+            // Alt+scroll cycles the domain shape.
+            let mut sel = cur;
+            if crate::ui::widgets::alt_scroll_combo(ui, domain_rect, modes.len(), &mut sel) {
+                p.domain_mode = sel as u32;
+                changed = true;
+            }
             if p.domain_mode == 1 {
                 changed |= rows::ParamRow::new("Domain radius")
                     .show_slider(ui, &mut p.domain_radius, 0.3..=1.0)
@@ -195,7 +232,7 @@ pub fn draw_lattice_panel(ui: &mut Ui, info: &LatticeInfo) {
             ui.add_space(2.0);
             let modes = ["Random", "Center", "Multi-seed", "Clear", "Seed noise"];
             let cur = (p.init_mode.min(4)) as usize;
-            rows::combo_row(
+            let init_rect = rows::combo_row_rect(
                 ui,
                 "lattice_initmode",
                 "Init",
@@ -211,6 +248,13 @@ pub fn draw_lattice_panel(ui: &mut Ui, info: &LatticeInfo) {
                     }
                 },
             );
+            // Alt+scroll cycles the seed shape.
+            let mut sel = cur;
+            if crate::ui::widgets::alt_scroll_combo(ui, init_rect, modes.len(), &mut sel) {
+                p.init_mode = sel as u32;
+                changed = true;
+                reseed = true;
+            }
             changed |= rows::ParamRow::new("Fill density")
                 .show_slider(ui, &mut p.init_density, 0.01..=0.6)
                 .changed;

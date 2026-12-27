@@ -4,7 +4,7 @@ use crate::commands::{self, ObstacleCommand, ObstacleSetting};
 use crate::gpu::particle::{ObstacleFit, ObstacleMode, ObstacleSource};
 use crate::ui::theme::colors::theme_colors;
 use crate::ui::theme::tokens::*;
-use crate::ui::widgets::rows::combo_row;
+use crate::ui::widgets::rows::combo_row_rect;
 
 /// Snapshot of obstacle state, collected before UI borrow to avoid borrow conflicts.
 #[derive(Clone)]
@@ -315,26 +315,32 @@ pub fn draw_obstacle_panel(ui: &mut Ui, info: &ObstacleInfo) {
                 .color(tc.text_secondary),
         )
         .on_hover_text("How particles respond when hitting the obstacle");
-        egui::ComboBox::from_id_salt("obstacle_mode")
+        let modes = [
+            ObstacleMode::Bounce,
+            ObstacleMode::Stick,
+            ObstacleMode::Flow,
+            ObstacleMode::Contain,
+            ObstacleMode::Drape,
+        ];
+        let combo = egui::ComboBox::from_id_salt("obstacle_mode")
             .selected_text(mode.label())
             .show_ui(ui, |ui| {
-                for m in [
-                    ObstacleMode::Bounce,
-                    ObstacleMode::Stick,
-                    ObstacleMode::Flow,
-                    ObstacleMode::Contain,
-                    ObstacleMode::Drape,
-                ] {
+                for m in modes {
                     if ui.selectable_value(&mut mode, m, m.label()).changed() {
                         commands::send(ui.ctx(), ObstacleSetting::Mode(mode));
                     }
                 }
             });
+        // Alt+scroll cycles the mode list.
+        let mut sel = modes.iter().position(|&m| m == mode).unwrap_or(0);
+        if crate::ui::widgets::alt_scroll_combo(ui, combo.response.rect, modes.len(), &mut sel) {
+            commands::send(ui.ctx(), ObstacleSetting::Mode(modes[sel]));
+        }
     });
 
     // Fit dropdown (#1790): how the obstacle map is aspect-fitted to the screen.
     let mut fit = info.fit;
-    combo_row(
+    let fit_rect = combo_row_rect(
         ui,
         "obstacle_fit",
         "Fit",
@@ -354,6 +360,16 @@ pub fn draw_obstacle_panel(ui: &mut Ui, info: &ObstacleInfo) {
             }
         },
     );
+    // Alt+scroll cycles the fit modes.
+    let fits = [
+        ObstacleFit::Cover,
+        ObstacleFit::Contain,
+        ObstacleFit::Stretch,
+    ];
+    let mut sel = fits.iter().position(|&f| f == info.fit).unwrap_or(0);
+    if crate::ui::widgets::alt_scroll_combo(ui, fit_rect, fits.len(), &mut sel) {
+        commands::send(ui.ctx(), ObstacleSetting::Fit(fits[sel]));
+    }
 
     // Threshold slider — compact row
     let mut threshold = info.threshold;
@@ -591,7 +607,7 @@ pub fn draw_obstacle_panel(ui: &mut Ui, info: &ObstacleInfo) {
         }
         // Solver grid resolution — quality vs cost.
         let mut grid = info.fluid_grid;
-        combo_row(
+        let grid_rect = combo_row_rect(
             ui,
             "obstacle_fluid_grid",
             "Detail",
@@ -613,6 +629,16 @@ pub fn draw_obstacle_panel(ui: &mut Ui, info: &ObstacleInfo) {
                 }
             },
         );
+        // Alt+scroll cycles the solver grid.
+        let grids = [128u32, 256, 512];
+        let mut sel = match info.fluid_grid {
+            0..=160 => 0,
+            161..=384 => 1,
+            _ => 2,
+        };
+        if crate::ui::widgets::alt_scroll_combo(ui, grid_rect, grids.len(), &mut sel) {
+            commands::send(ui.ctx(), ObstacleSetting::FluidGrid(grids[sel]));
+        }
     }
 }
 

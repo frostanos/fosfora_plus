@@ -314,6 +314,32 @@ pub fn combo_row<R>(
     .inner
 }
 
+/// Like [`combo_row`], but also returns the ComboBox button's rect so the
+/// caller can Alt+scroll-cycle the options with `alt_scroll_combo`.
+pub fn combo_row_rect(
+    ui: &mut Ui,
+    id_salt: &str,
+    label: &str,
+    tooltip: Option<&str>,
+    selected_text: &str,
+    add_contents: impl FnOnce(&mut Ui),
+) -> egui::Rect {
+    let mut rect = egui::Rect::NOTHING;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let label_resp = row_label(ui, label, LABEL_WIDTH);
+        if let Some(tip) = tooltip {
+            label_resp.on_hover_text(tip);
+        }
+        let combo = egui::ComboBox::from_id_salt(id_salt)
+            .selected_text(RichText::new(selected_text).size(SMALL_SIZE))
+            .width(ui.available_width() - 4.0)
+            .show_ui(ui, add_contents);
+        rect = combo.response.rect;
+    });
+    rect
+}
+
 /// Label in the shared column + checkbox. Returns the checkbox response.
 pub fn checkbox_row(ui: &mut Ui, value: &mut bool, label: &str, tooltip: Option<&str>) -> Response {
     ui.horizontal(|ui| {

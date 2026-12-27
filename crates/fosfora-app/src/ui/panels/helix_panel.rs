@@ -69,7 +69,7 @@ pub fn draw_helix_panel(ui: &mut Ui, info: &HelixInfo) {
         .color(tc.text_secondary),
     );
 
-    rows::combo_row(
+    let gridres_rect = rows::combo_row_rect(
         ui,
         "helix_gridres",
         "Grid size",
@@ -86,6 +86,15 @@ pub fn draw_helix_panel(ui: &mut Ui, info: &HelixInfo) {
             }
         },
     );
+    // Alt+scroll cycles the grid resolutions.
+    let mut sel = GRID_RES_CHOICES
+        .iter()
+        .position(|&r| r == p.grid_res)
+        .unwrap_or(0);
+    if crate::ui::widgets::alt_scroll_combo(ui, gridres_rect, GRID_RES_CHOICES.len(), &mut sel) {
+        p.grid_res = GRID_RES_CHOICES[sel];
+        changed = true;
+    }
 
     // ── Motion ───────────────────────────────────────────────────────
     widgets::subsection(

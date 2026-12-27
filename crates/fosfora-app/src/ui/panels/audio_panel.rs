@@ -1046,22 +1046,33 @@ pub(crate) fn draw_tempo_body(ui: &mut Ui, audio: &mut AudioSystem, uniforms: &S
         // picker honestly reads "Custom".
         let current = TempoPreset::from_config(&ctl.config);
         let selected = current.map(|p| p.display_name()).unwrap_or("Custom");
-        rows::combo_row(ui, "tempo_preset", "Preset", None, selected, |ui| {
-            for &p in TempoPreset::ALL {
-                if ui
-                    .selectable_label(
-                        current == Some(p),
-                        RichText::new(p.display_name()).size(SMALL_SIZE),
-                    )
-                    .clicked()
-                {
-                    let (center, sigma) = p.values();
-                    ctl.config.prior_center_bpm = center;
-                    ctl.config.prior_sigma = sigma;
-                    committed = true;
+        let preset_rect =
+            rows::combo_row_rect(ui, "tempo_preset", "Preset", None, selected, |ui| {
+                for &p in TempoPreset::ALL {
+                    if ui
+                        .selectable_label(
+                            current == Some(p),
+                            RichText::new(p.display_name()).size(SMALL_SIZE),
+                        )
+                        .clicked()
+                    {
+                        let (center, sigma) = p.values();
+                        ctl.config.prior_center_bpm = center;
+                        ctl.config.prior_sigma = sigma;
+                        committed = true;
+                    }
                 }
-            }
-        });
+            });
+        // Alt+scroll cycles the preset list.
+        let mut sel = current
+            .and_then(|p| TempoPreset::ALL.iter().position(|&q| q == p))
+            .unwrap_or(0);
+        if crate::ui::widgets::alt_scroll_combo(ui, preset_rect, TempoPreset::ALL.len(), &mut sel) {
+            let (center, sigma) = TempoPreset::ALL[sel].values();
+            ctl.config.prior_center_bpm = center;
+            ctl.config.prior_sigma = sigma;
+            committed = true;
+        }
 
         let auto = ctl.config.auto_prior;
         // In auto mode the detector owns the centre and publishes it back each hop, so the
