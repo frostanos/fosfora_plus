@@ -16,3 +16,5 @@ pub mod loop_spec;
 pub mod scene_renderer;
 #[cfg(feature = "analyze")]
 pub mod schedule;
+#[cfg(feature = "analyze")]
+pub mod video;
