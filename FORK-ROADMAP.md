@@ -308,19 +308,36 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
 - Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
   feature sets; fmt clean.
 
+## Done — batch 13
+
+### 1. Alt+scroll for the cue-strip numbers and the model pose (last of the sliders)
+
+- **What it does for you**: hold Alt over a cue-strip beats/transition/hold
+  drag value (or the preset transition seconds) and scroll — the number
+  steps by whole beats or tenths instead of dragging. The model pose
+  sliders step too, and the scrolled value applies when the gesture rests.
+- **live_drag** grew a `scroll: Option<(lo, hi, step)>` parameter; the step
+  routes through f64 — `Numeric` already carries `to_f64`/`from_f64`, so a
+  local trait duplicating them was an E0034 and is gone. A stepped value
+  holds in the same temp the drag holds, so the command fires once per step.
+- **Pose throttle**: a commit re-rasterises the 2048² model, so Alt+scroll
+  stashes the value (kept on screen between ticks) and flushes a single
+  commit once the gesture rests for ≥0.15 s; a stash older than 5 s (e.g.
+  from a switched source) is dropped, and a drag clears it.
+- Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
+  feature sets; fmt clean.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Alt+scroll for the last dropdown and drag-value stragglers** (S,
-   remainder of the old Alt+scroll item) — done: sliders (batch 11) and the
-   render/blend/morph dropdowns plus the setup and binding-matrix drag
-   values (batch 12). Remaining: the `combo_row` sites (audio tempo, helix,
-   lattice — the helper returns no rect and knows no option count, so it
-   needs a variant), the cue-strip `live_drag` sites (beats/transition/hold
-   — generic over `Numeric`, which has no arithmetic), and the particle pose
-   slider (needs commit throttling; a scroll would re-rasterize 2048² per
-   frame).
+1. **Alt+scroll for the `combo_row` dropdowns** (M, remainder of the old
+   Alt+scroll item) — done: sliders (batch 11), the render/blend/morph
+   dropdowns plus the setup and binding-matrix drag values (batch 12), and
+   the cue-strip numbers plus the model pose (batch 13). Remaining: the
+   `combo_row` sites (audio tempo, helix, lattice, obstacle — the helper
+   returns no rect and knows no option count, so it needs a variant that
+   draws the list and cycles it).
 
 ## Housekeeping
 

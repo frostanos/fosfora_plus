@@ -67,12 +67,13 @@ fn select(ctx: &egui::Context, info: &SceneInfo, cue: Option<usize>) {
 
 /// A drag value that holds its own number while it is being dragged or
 /// typed in: the app applies a change a frame later, and reading the old
-/// value back each frame made a drag stutter. Returns the new value when it
-/// changed.
+/// value each frame made a drag stutter. `scroll` is the (lo, hi, step)
+/// triple Alt+scroll moves within. Returns the new value when it changed.
 pub(crate) fn live_drag<T>(
     ui: &mut Ui,
     id: Id,
     current: T,
+    scroll: Option<(f64, f64, f64)>,
     make: impl FnOnce(&mut T) -> egui::DragValue<'_>,
 ) -> Option<T>
 where
@@ -81,12 +82,24 @@ where
     let held = ui.data(|d| d.get_temp::<T>(id));
     let mut v = held.unwrap_or(current);
     let r = ui.add(make(&mut v));
-    if r.dragged() || r.has_focus() {
+    let mut stepped = false;
+    if let Some((lo, hi, step)) = scroll {
+        if let Some(dir) = crate::ui::widgets::alt_scroll_step(ui, r.rect) {
+            let nv = (v.to_f64() + f64::from(dir) * step).clamp(lo, hi);
+            v = T::from_f64(nv);
+            stepped = true;
+        }
+    }
+    if r.dragged() || r.has_focus() || stepped {
         ui.data_mut(|d| d.insert_temp(id, v));
     } else {
         ui.data_mut(|d| d.remove::<T>(id));
     }
-    r.changed().then_some(v)
+    if r.changed() || stepped {
+        Some(v)
+    } else {
+        None
+    }
 }
 
 /// The whole tab, in the space it is given.
@@ -361,12 +374,18 @@ fn transport(ui: &mut Ui, tl: &TimelineInfo, has_cues: bool) {
             }
         }
         if let AdvanceMode::BeatSync { beats_per_cue } = tl.advance_mode {
-            if let Some(b) = live_drag(ui, Id::new("v2_beats_per_cue"), beats_per_cue, |v| {
-                egui::DragValue::new(v)
-                    .range(1..=64)
-                    .speed(0.1)
-                    .suffix(" beats")
-            }) {
+            if let Some(b) = live_drag(
+                ui,
+                Id::new("v2_beats_per_cue"),
+                beats_per_cue,
+                Some((1.0, 64.0, 1.0)),
+                |v| {
+                    egui::DragValue::new(v)
+                        .range(1..=64)
+                        .speed(0.1)
+                        .suffix(" beats")
+                },
+            ) {
                 commands::send(&ctx, TimelineEdit::SetBeatsPerCue(b));
             }
         }
@@ -899,6 +918,7 @@ fn edit_row(ui: &mut Ui, info: &SceneInfo, tl: &TimelineInfo) {
                 ui,
                 Id::new("v2_cue_trans").with(i),
                 cue.transition_secs,
+                Some((0.1, 30.0, 0.1)),
                 |v| {
                     egui::DragValue::new(v)
                         .range(0.1..=30.0)
@@ -943,13 +963,19 @@ fn edit_row(ui: &mut Ui, info: &SceneInfo, tl: &TimelineInfo) {
                 }
             }
             if let Some(hold) = cue.hold_secs {
-                if let Some(v) = live_drag(ui, Id::new("v2_cue_hold").with(i), hold, |v| {
-                    egui::DragValue::new(v)
-                        .range(0.5..=600.0)
-                        .speed(0.1)
-                        .suffix(" s")
-                        .max_decimals(1)
-                }) {
+                if let Some(v) = live_drag(
+                    ui,
+                    Id::new("v2_cue_hold").with(i),
+                    hold,
+                    Some((0.5, 600.0, 1.0)),
+                    |v| {
+                        egui::DragValue::new(v)
+                            .range(0.5..=600.0)
+                            .speed(0.1)
+                            .suffix(" s")
+                            .max_decimals(1)
+                    },
+                ) {
                     commands::send(&ctx, TimelineEdit::SetCueHoldSecs { cue: i, secs: v });
                 }
             }

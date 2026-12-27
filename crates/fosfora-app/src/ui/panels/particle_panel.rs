@@ -509,6 +509,26 @@ pub fn draw_particle_panel(ui: &mut Ui, info: &ParticleInfo) {
                 ("Rays", 8, 0.0..=1.0, 2, ""),
             ];
             let mut committed = false;
+            // Alt+scroll stashes the scrolled value and flushes it once the
+            // gesture rests — every commit re-rasterises the 2048² model, so
+            // a scroll sends one command after it stops, not one per tick.
+            // The stash keeps the value on screen between ticks; a stale
+            // stash (older than 5 s, e.g. from a switched source) is dropped.
+            let stash_id = egui::Id::new("v2_pose_scroll_stash");
+            if let Some((si, sv, when)) =
+                ui.data(|d| d.get_temp::<(usize, f32, std::time::Instant)>(stash_id))
+            {
+                let age = when.elapsed().as_secs_f64();
+                if age < 5.0 {
+                    pose[si] = sv;
+                    if age >= 0.15 {
+                        ui.data_mut(|d| d.remove::<(usize, f32, std::time::Instant)>(stash_id));
+                        committed = true;
+                    }
+                } else {
+                    ui.data_mut(|d| d.remove::<(usize, f32, std::time::Instant)>(stash_id));
+                }
+            }
             for (label, idx, range, decimals, suffix) in rows {
                 ui.horizontal(|ui| {
                     ui.label(
@@ -516,14 +536,25 @@ pub fn draw_particle_panel(ui: &mut Ui, info: &ParticleInfo) {
                             .size(SMALL_SIZE)
                             .color(tc.text_secondary),
                     );
+                    let (lo, hi) = (*range.start(), *range.end());
                     let r = ui.add(
                         egui::Slider::new(&mut pose[idx], range)
                             .show_value(true)
                             .custom_formatter(move |v, _| format!("{:.*}{}", decimals, v, suffix)),
                     );
+                    // Alt+scroll: stash the new value; the flush above commits
+                    // it once the gesture rests.
+                    if crate::ui::widgets::alt_scroll_slider(ui, r.rect, &mut pose[idx], lo, hi) {
+                        ui.data_mut(|d| {
+                            d.insert_temp(stash_id, (idx, pose[idx], std::time::Instant::now()));
+                        });
+                    }
                     // Commit on release, not on change: a live drag would re-raster
                     // and read back the whole 2048² frame every tick.
-                    if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                    if r.drag_stopped() {
+                        ui.data_mut(|d| d.remove::<(usize, f32, std::time::Instant)>(stash_id));
+                        committed = true;
+                    } else if r.changed() && !r.dragged() {
                         committed = true;
                     }
                 });

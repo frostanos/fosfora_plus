@@ -206,6 +206,7 @@ fn draw_transition_row(ui: &mut Ui) {
                 ui,
                 egui::Id::new("preset_transition_secs"),
                 secs,
+                Some((0.1, 30.0, 0.1)),
                 |v| {
                     egui::DragValue::new(v)
                         .range(0.1..=30.0)
