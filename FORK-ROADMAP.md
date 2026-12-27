@@ -207,6 +207,27 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
   `/tmp/...` as "absolute" only passed while the test-time assets dir was
   relative; it now uses a platform-absolute path.
 
+## Done — batch 9: Fractals split into 2D + 3D, parameter redesign
+
+- **Why** (user feedback after testing the exe): the mode-fader Fractals
+  had too few, too generic parameters; the audio fader duplicated what
+  bindings do better; julia_x/y were dead in three of four modes.
+- **Split**: `fractals_3d` (Mandelbulb raymarcher, category 3d) and
+  `fractals_2d` (Mandelbrot/Julia/snowflake, category pattern) replace the
+  single `fractals` effect; old shader/pfx/thumbs removed.
+- **3D**: power fader = exponent 2..16 (the DE's polar-angle scaling
+  generalises — batch 7's power-scaling lesson), glow fader replaces the
+  unused escape parameter; the audio response is fixed, no fader
+  (bindings add more).
+- **2D**: orbit-trap colouring mixed into the escape bands; power fader =
+  exponent (polar z^pw iteration; pw==2 keeps the cheap square) or
+  snowflake arm count (6..12); tilt = screen-space domain warp (2D) /
+  flake twist; x/y = Mandelbrot pan / Julia c / elliptical stretch — all
+  measured from neutral defaults, so no slider is dead in any mode.
+- **Verified**: loader tests, workspace suite green, thumbs regenerated,
+  seven branch scenes rendered + vision-checked (Julia, 6/12-arm flake,
+  stretch, power-5 clover Mandelbrot, high/low-power 3D bulbs).
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
