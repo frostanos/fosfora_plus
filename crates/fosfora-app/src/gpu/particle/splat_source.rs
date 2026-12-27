@@ -1652,9 +1652,16 @@ mod tests {
         let p = resolve_source_path("demo:default").unwrap();
         assert!(p.starts_with(splat_dir()));
         assert!(p.ends_with("phosphor_demo.ply"));
-        // Absolute passes through.
-        let abs = resolve_source_path("/tmp/scene.ply").unwrap();
-        assert_eq!(abs, PathBuf::from("/tmp/scene.ply"));
+        // Absolute passes through. On Windows a path is only absolute with a
+        // drive, so "/tmp/..." would take the relative branch there (and get
+        // drive-prefixed by the assets join); use a platform-absolute path.
+        let abs_input = if cfg!(windows) {
+            r"C:\tmp\scene.ply"
+        } else {
+            "/tmp/scene.ply"
+        };
+        let abs = resolve_source_path(abs_input).unwrap();
+        assert_eq!(abs, PathBuf::from(abs_input));
         // Relative resolves under assets/splats/.
         let rel = resolve_source_path("scene.ply").unwrap();
         assert!(rel.to_string_lossy().contains("splats"));

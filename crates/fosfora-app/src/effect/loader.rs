@@ -83,6 +83,24 @@ pub fn assets_dir() -> &'static Path {
                     log::info!("Assets: macOS bundle ({})", canonical.display());
                     return canonical;
                 }
+
+                // 4. Walk up from the exe directory: a dev build under
+                //    target/<profile>/ still lives inside the repo, so a
+                //    double-clicked exe finds the assets at the root instead
+                //    of opening with an empty catalog. Bounded so a stray
+                //    assets/ folder far above the repo cannot win.
+                let mut ancestor = exe_dir;
+                for _ in 0..8 {
+                    let Some(parent) = ancestor.parent() else {
+                        break;
+                    };
+                    ancestor = parent;
+                    let candidate = ancestor.join("assets");
+                    if candidate.join("effects").is_dir() {
+                        log::info!("Assets: walked up from the exe ({})", candidate.display());
+                        return candidate;
+                    }
+                }
             }
         }
 

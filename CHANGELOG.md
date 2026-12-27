@@ -14,6 +14,7 @@
 - **The binding matrix can focus on one layer.** A new combo in the matrix header picks the active layer (the default — it follows the stack's selection), all layers (the old everything-at-once view), or one pinned layer. Cards, the target column and the in-card target pickers filter together, and the scope-tab counts show what a click would reveal.
 
 ### Fixed
+- **The exe finds its effects no matter where it is started from.** Double-clicking the build inside `target/release/` used to open an empty catalog — the app only looked for `assets/` in the start folder or beside the exe, and now also searches the folders above it.
 - **Leaving or entering full screen no longer floods the log.** On Wayland with an NVIDIA card, every frame after pressing F logged `Suboptimal present`. The app now sets the surface up again when the driver asks for it.
 - **Cancelling the obstacle file dialog no longer disables it.** After a cancelled Load Image or Load Model dialog, neither button opened a dialog again until the app was restarted.
 

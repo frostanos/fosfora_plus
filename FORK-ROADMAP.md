@@ -195,6 +195,18 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
 - All four modes re-verified on real frames after the branch restructure
   (the three existing ones unchanged); workspace suite green.
 
+## Done — post-batch-8 fix: the exe finds its effects from anywhere
+
+- **The bug**: double-clicking `target/release/fosfora.exe` opened an empty
+  catalog — `assets_dir()` only checked the CWD and the directory beside the
+  exe, and a dev build has neither.
+- **The fix**: a bounded walk (8 levels) up from the exe directory finds the
+  repo's `assets/` at the root; the CWD- and exe-relative checks still win
+  first, and the macOS bundle check is untouched.
+- **Along the way**: a latent Windows assumption in the splat-source test —
+  `/tmp/...` as "absolute" only passed while the test-time assets dir was
+  relative; it now uses a platform-absolute path.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
