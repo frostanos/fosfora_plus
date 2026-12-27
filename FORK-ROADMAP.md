@@ -177,14 +177,29 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
   validation of the pass shader, JSON parse, catalog picture and hover
   preview; 1392 pass.
 
+## Done — batch 8
+
+### 1. Snowflake fractal mode (backlog #1)
+
+- **What it does for you**: the Fractals effect gains a fourth mode — a
+  hexagonal snowflake with Koch-style branching: a six-pointed star whose
+  spokes carry generations of smaller twisted stars, drawn as glowing
+  crystalline edges on the dark background.
+- **Reuses the effect's faders**: detail = branch depth (2–4 generations),
+  zoom = size, tilt = twist per generation, spread = branch scale, escape =
+  edge softness. Bass swells the glow, beat flashes it, rms lifts the
+  brightness, the centroid drifts the hue.
+- **Method**: unsigned star-polygon SDF with six-fold angle folding, unioned
+  as a min of scaled copies — conservative by construction, so no raymarch
+  stalls or zero-shells like a distance-estimated set can produce.
+- All four modes re-verified on real frames after the branch restructure
+  (the three existing ones unchanged); workspace suite green.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Snowflake fractal** (S, on top of the Fractals effect) —
-   hexagonal-symmetry SDF variant (Koch-style branching), its own params;
-   can ship as a Shapes/fractal preset.
-2. **Render workspace: audio file → video** (L, mostly assembly) —
+1. **Render workspace: audio file → video** (L, mostly assembly) —
    - headless scene rendering exists (`--render-scene`, `--render-loop`,
      `headless/scene_renderer.rs`), recording/encoding exists
      (`recording/`, H.264/HEVC/AV1, MP4/MKV, hardware encode);
@@ -193,7 +208,7 @@ Anchors are where the work lands, effort is rough (S/M/L).
      together: pick audio file + preset/scene, resolution/fps/bitrate/codec/
      GPU, progress bar, output path. The offline driver pattern
      (`drive_with`) is the template for feeding a file through the live chain.
-3. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
+2. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
    scroll → step selection/value without clicking. Implement as central
    egui input handling (pointer-over-widget detection) rather than per widget.
 
@@ -213,5 +228,5 @@ Anchors are where the work lands, effort is rough (S/M/L).
   wiki edit pass.
 - Local gates: `cargo test --workspace --lib`,
   `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo fmt --all -- --check` — all green after batch 7 (1392 tests pass,
+  `cargo fmt --all -- --check` — all green after batch 8 (1392 tests pass,
   147 ignored).

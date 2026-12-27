@@ -1,8 +1,9 @@
-// Fractals — raymarched Mandelbulb plus 2D Mandelbrot & Julia.
-// One mode fader picks the set; detail, zoom, spin, tilt, hue, spread, escape
-// radius and the audio amount steer all of them. No feedback and no u.time:
-// every pixel is a pure function of the uniforms and the frame-stepped rate
-// integrals, so renders are reproducible and loop-export safe.
+// Fractals: raymarched Mandelbulb, 2D Mandelbrot & Julia, and a hexagonal
+// snowflake with Koch-style branching. One mode fader picks the set; detail,
+// zoom, spin, tilt, hue, spread, escape radius and the audio amount steer
+// them. No feedback and no u.time: every pixel is a pure function of the
+// uniforms and the frame-stepped rate integrals, so renders are
+// reproducible and loop-export safe.
 
 const TAU: f32 = 6.283185307179586;
 const MAX_STEPS: u32 = 96u;
@@ -103,6 +104,46 @@ fn escape2d(z0: vec2f, c: vec2f, max_iter: u32, bailout: f32) -> f32 {
     return mu;
 }
 
+// --- 2D snowflake (hexagonal, Koch-style branching) --------------------------
+
+// Unsigned distance to a 12-vertex star polygon: tips at radius 1 on the
+// 60° grid, valleys at r_in. Six-fold symmetry folds the angle into a
+// [-30°, 30°] wedge, so one tip→valley segment measurement covers all six
+// arms. Glow rendering only needs the unsigned distance.
+fn sd_star(p: vec2f, r_in: f32) -> f32 {
+    let r = length(p);
+    let a = atan2(p.y, p.x);
+    let sector = TAU / 6.0;
+    // Fold onto the tip at 0°: t ∈ [-30°, 30°].
+    let t = a - sector * round(a / sector);
+    let q = vec2f(r * cos(t), r * sin(t));
+    let tip = vec2f(1.0, 0.0);
+    let valley = vec2f(cos(sector * 0.5), sin(sector * 0.5)) * r_in;
+    let b = valley - tip;
+    let h = clamp(dot(q - tip, b) / dot(b, b), 0.0, 1.0);
+    return length(q - tip - b * h);
+}
+
+// A snowflake: the base star plus `depth` generations of smaller stars on
+// the six spokes, each generation's ring pushed out by the previous star
+// size and twisted by `twist` — Koch-style branching, hexagonal symmetry.
+// Min of scaled star distances keeps it a conservative distance field.
+fn snowflake_de(p: vec2f, depth: u32, k: f32, r_in: f32, twist: f32) -> f32 {
+    var d = sd_star(p, r_in);
+    var s = 1.0;
+    var ring_r = 1.0;
+    for (var i = 0u; i < depth; i++) {
+        s *= k;
+        for (var j = 0u; j < 6; j++) {
+            let a = TAU * f32(j) / 6.0 + twist * f32(i + 1);
+            let c = vec2f(cos(a), sin(a)) * ring_r;
+            d = min(d, sd_star((p - c) / s, r_in) * s);
+        }
+        ring_r += s;
+    }
+    return d;
+}
+
 // --- entry --------------------------------------------------------------------
 
 @fragment
@@ -116,7 +157,7 @@ fn fs_main(@builtin(position) frag_coord: vec4f) -> @location(0) vec4f {
     // param(0) mode, (1) detail, (2) zoom, (3) spin, (4) tilt, (5) hue,
     // (6) spread, (7) escape, (8) audio, (9) julia_x, (10) julia_y.
     // param(11) is the engine-integrated spin rate (`"rates": ["spin"]`).
-    let mode_f = clamp(param(0u), 0.0, 0.999) * 3.0;
+    let mode_f = clamp(param(0u), 0.0, 0.999) * 4.0;
     let detail = param(1u);
     let zoom = param(2u);
     let spin = param(11u);
@@ -172,8 +213,8 @@ fn fs_main(@builtin(position) frag_coord: vec4f) -> @location(0) vec4f {
             col = bg;
         }
         col += glow_col * m.glow * 0.25;
-    } else {
-        // --- 2D path: Mandelbrot (mode_f 1..2) or Julia (2..3) ---
+    } else if mode_f < 3.0 {
+        // --- 2D escape-time: Mandelbrot (mode_f 1..2) or Julia (2..3) ---
         let is_julia = mode_f >= 2.0;
         let max_iter = 48u + u32(detail * 256.0);
         let bailout = 2.0 + escape * 6.0;
@@ -204,6 +245,35 @@ fn fs_main(@builtin(position) frag_coord: vec4f) -> @location(0) vec4f {
             col += fosfora_hsv_to_rgb(fract(hue + 0.5), 0.6, 1.0)
                 * pow(1.0 - t, 6.0) * 0.25 * aud * u.beat;
         }
+    } else {
+        // --- Snowflake (mode_f 3..4): hexagonal star, Koch-style branching.
+        // detail = depth, zoom = size, tilt twists each generation's ring,
+        // spread = branch scale, escape = edge softness; julia_x/y unused.
+        let depth = 2u + u32(detail * 2.0);
+        let k = 0.25 + 0.4 * spread;
+        let r_in = mix(0.30, 0.75, escape);
+        let twist = (tilt - 0.5) * 1.4;
+        // Total reach along a spoke, so the flake always fits the frame.
+        var reach = 1.0;
+        var sr = 1.0;
+        for (var i = 0u; i < depth; i++) {
+            sr *= k;
+            reach += sr;
+        }
+        let R = mix(0.42, 0.15, zoom) / pop;
+        let a0 = spin * 0.6;
+        let ca = cos(a0);
+        let sa = sin(a0);
+        // Map the whole flake (reach in star units) onto the world radius R.
+        let q = vec2f(ca * p.x + sa * p.y, sa * p.x - ca * p.y) * reach / R;
+        let d = snowflake_de(q, depth, k, r_in, twist);
+        let bg = mix(vec3f(0.010, 0.012, 0.020), vec3f(0.030, 0.028, 0.045), uv.y);
+        let g = exp(-d * mix(26.0, 7.0, escape));
+        let snow_col = fosfora_hsv_to_rgb(hue, 0.62, 1.0);
+        let flash_col = fosfora_hsv_to_rgb(fract(hue + 0.5), 0.55, 1.0);
+        col = bg;
+        col += snow_col * (g * (0.55 + 0.45 * u.bass * aud) + exp(-d * 3.0) * 0.10) * bright;
+        col += flash_col * g * g * 0.35 * aud * u.beat;
     }
 
     return vec4f(min(col, vec3f(1.6)), 1.0);
