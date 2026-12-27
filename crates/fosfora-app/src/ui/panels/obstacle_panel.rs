@@ -269,9 +269,9 @@ pub fn draw_obstacle_panel(ui: &mut Ui, info: &ObstacleInfo) {
                         .color(tc.text_secondary),
                 );
                 ui.spacing_mut().slider_width = ui.available_width();
-                if ui
-                    .add(egui::Slider::new(&mut spin, 0.0..=2.0).show_value(false))
-                    .changed()
+                let resp = ui.add(egui::Slider::new(&mut spin, 0.0..=2.0).show_value(false));
+                if resp.changed()
+                    || crate::ui::widgets::alt_scroll_slider(ui, resp.rect, &mut spin, 0.0, 2.0)
                 {
                     commands::send(ui.ctx(), ObstacleSetting::ModelSpin(spin));
                 }
@@ -296,9 +296,9 @@ pub fn draw_obstacle_panel(ui: &mut Ui, info: &ObstacleInfo) {
                         .color(tc.text_secondary),
                 );
                 ui.spacing_mut().slider_width = ui.available_width();
-                if ui
-                    .add(egui::Slider::new(&mut disp, 0.0..=1.0).show_value(false))
-                    .changed()
+                let resp = ui.add(egui::Slider::new(&mut disp, 0.0..=1.0).show_value(false));
+                if resp.changed()
+                    || crate::ui::widgets::alt_scroll_slider(ui, resp.rect, &mut disp, 0.0, 1.0)
                 {
                     commands::send(ui.ctx(), ObstacleSetting::ModelDisplay(disp));
                 }
@@ -381,7 +381,9 @@ pub fn draw_obstacle_panel(ui: &mut Ui, info: &ObstacleInfo) {
             if let Some(live) = info.live_threshold {
                 crate::ui::widgets::rows::live_marker(ui, &slider.rect, live);
             }
-            if slider.changed() {
+            if slider.changed()
+                || crate::ui::widgets::alt_scroll_slider(ui, slider.rect, &mut threshold, 0.0, 1.0)
+            {
                 commands::send(ui.ctx(), ObstacleSetting::Threshold(threshold));
             }
         });
@@ -413,7 +415,9 @@ pub fn draw_obstacle_panel(ui: &mut Ui, info: &ObstacleInfo) {
             if let Some(live) = info.live_elasticity {
                 crate::ui::widgets::rows::live_marker(ui, &slider.rect, live);
             }
-            if slider.changed() {
+            if slider.changed()
+                || crate::ui::widgets::alt_scroll_slider(ui, slider.rect, &mut elasticity, 0.0, 1.0)
+            {
                 commands::send(ui.ctx(), ObstacleSetting::Elasticity(elasticity));
             }
         });
@@ -453,9 +457,9 @@ pub fn draw_obstacle_panel(ui: &mut Ui, info: &ObstacleInfo) {
                             .color(tc.text_secondary),
                     );
                     ui.spacing_mut().slider_width = ui.available_width();
-                    if ui
-                        .add(egui::Slider::new(&mut v, 0.0..=max).show_value(false))
-                        .changed()
+                    let resp = ui.add(egui::Slider::new(&mut v, 0.0..=max).show_value(false));
+                    if resp.changed()
+                        || crate::ui::widgets::alt_scroll_slider(ui, resp.rect, &mut v, 0.0, max)
                     {
                         out = Some(v);
                     }
@@ -538,9 +542,9 @@ pub fn draw_obstacle_panel(ui: &mut Ui, info: &ObstacleInfo) {
                             .color(tc.text_secondary),
                     );
                     ui.spacing_mut().slider_width = ui.available_width();
-                    if ui
-                        .add(egui::Slider::new(&mut v, 0.0..=max).show_value(false))
-                        .changed()
+                    let resp = ui.add(egui::Slider::new(&mut v, 0.0..=max).show_value(false));
+                    if resp.changed()
+                        || crate::ui::widgets::alt_scroll_slider(ui, resp.rect, &mut v, 0.0, max)
                     {
                         out = Some(v);
                     }

@@ -980,7 +980,9 @@ fn blend_controls(ui: &mut egui::Ui, layer: &crate::gpu::layer::LayerInfo, i: us
                 }
                 None => r,
             };
-            if r.changed() {
+            if r.changed()
+                || crate::ui::widgets::alt_scroll_slider(ui, r.rect, &mut opacity, 0.0, 1.0)
+            {
                 commands::send(ui.ctx(), LayerCommand::SetOpacity(opacity));
             }
         });
@@ -992,7 +994,9 @@ fn blend_controls(ui: &mut egui::Ui, layer: &crate::gpu::layer::LayerInfo, i: us
                     egui::Slider::new(&mut amount, 0.0..=1.0)
                         .custom_formatter(|v, _| format!("{:.0}%", v * 100.0)),
                 );
-                if r.changed() {
+                if r.changed()
+                    || crate::ui::widgets::alt_scroll_slider(ui, r.rect, &mut amount, 0.0, 1.0)
+                {
                     commands::send(ui.ctx(), LayerCommand::SetDisplace(amount));
                 }
             });

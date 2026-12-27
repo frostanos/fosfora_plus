@@ -86,8 +86,16 @@ pub fn draw_media_panel(ui: &mut Ui, info: &MediaInfo) {
                         .show_value(false)
                         .text(""),
                 );
-                if slider.changed() {
-                    // Seek on every change (real-time scrubbing)
+                if slider.changed()
+                    || crate::ui::widgets::alt_scroll_slider64(
+                        ui,
+                        slider.rect,
+                        &mut pos,
+                        0.0,
+                        info.video_duration_secs,
+                    )
+                {
+                    // Seek on every change (real-time scrub)
                     ui.ctx().data_mut(|d| d.insert_temp(seek_id, Some(pos)));
                     commands::send(ui.ctx(), MediaCommand::Seek(pos));
                 }
@@ -114,7 +122,9 @@ pub fn draw_media_panel(ui: &mut Ui, info: &MediaInfo) {
                     .custom_formatter(|v, _| format!("{:.1}x", v))
                     .text(""),
             );
-            if slider.changed() {
+            if slider.changed()
+                || crate::ui::widgets::alt_scroll_slider(ui, slider.rect, &mut speed, 0.1, 4.0)
+            {
                 commands::send(ui.ctx(), MediaCommand::Speed(speed));
             }
         });
@@ -164,7 +174,9 @@ pub fn draw_media_panel(ui: &mut Ui, info: &MediaInfo) {
                     .custom_formatter(|v, _| format!("{:.1}x", v))
                     .text(""),
             );
-            if slider.changed() {
+            if slider.changed()
+                || crate::ui::widgets::alt_scroll_slider(ui, slider.rect, &mut speed, 0.1, 4.0)
+            {
                 commands::send(ui.ctx(), MediaCommand::Speed(speed));
             }
         });

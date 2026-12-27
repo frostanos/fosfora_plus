@@ -590,7 +590,9 @@ pub fn draw_particle_panel(ui: &mut Ui, info: &ParticleInfo) {
                         .show_value(true)
                         .custom_formatter(|v, _| format!("{:.1}x", v)),
                 );
-                if r.changed() {
+                if r.changed()
+                    || crate::ui::widgets::alt_scroll_slider(ui, r.rect, &mut speed, 0.1, 4.0)
+                {
                     commands::send(ui.ctx(), VideoTransport::Speed(speed));
                 }
             });
@@ -619,7 +621,15 @@ pub fn draw_particle_panel(ui: &mut Ui, info: &ParticleInfo) {
                         .size(SMALL_SIZE)
                         .color(tc.text_secondary),
                     );
-                    if r.changed() {
+                    if r.changed()
+                        || crate::ui::widgets::alt_scroll_slider(
+                            ui,
+                            r.rect,
+                            &mut pos,
+                            0.0,
+                            info.video_duration_secs as f32,
+                        )
+                    {
                         commands::send(ui.ctx(), VideoTransport::Seek(pos as f64));
                     }
                 });
@@ -1027,7 +1037,9 @@ pub fn draw_particle_panel(ui: &mut Ui, info: &ParticleInfo) {
                 .get_mut(&egui::TextStyle::Body)
                 .expect("egui always has Body text style")
                 .size = prev;
-            if r.changed() {
+            if r.changed()
+                || crate::ui::widgets::alt_scroll_drag(ui, r.rect, &mut hold, 0.0, 8.0, 0.1)
+            {
                 commands::send(ui.ctx(), MorphCommand::HoldDuration(hold));
             }
             r.on_hover_text("Hold duration");

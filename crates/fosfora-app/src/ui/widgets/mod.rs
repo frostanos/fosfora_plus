@@ -163,6 +163,59 @@ pub fn alt_scroll_step(ui: &Ui, rect: egui::Rect) -> Option<i32> {
     Some(if delta > 0.0 { 1 } else { -1 })
 }
 
+/// Alt+scroll step for a float slider or drag: moves `val` by one fiftieth
+/// of its range, clamped, when the pointer is over `rect` (screen
+/// coordinates). Returns whether it stepped.
+pub fn alt_scroll_slider(ui: &Ui, rect: egui::Rect, val: &mut f32, lo: f32, hi: f32) -> bool {
+    let Some(dir) = alt_scroll_step(ui, rect) else {
+        return false;
+    };
+    let step = (hi - lo) / 50.0;
+    *val = if dir > 0 {
+        (*val + step).clamp(lo, hi)
+    } else {
+        (*val - step).clamp(lo, hi)
+    };
+    true
+}
+
+/// Alt+scroll step for a [`egui::DragValue`]: moves `val` by `step`,
+/// clamped, when the pointer is over `rect`. The step is explicit because
+/// drag values carry their own speed — a fiftieth of a port range would
+/// jump a thousand at a time.
+pub fn alt_scroll_drag(
+    ui: &Ui,
+    rect: egui::Rect,
+    val: &mut f32,
+    lo: f32,
+    hi: f32,
+    step: f32,
+) -> bool {
+    let Some(dir) = alt_scroll_step(ui, rect) else {
+        return false;
+    };
+    *val = if dir > 0 {
+        (*val + step).clamp(lo, hi)
+    } else {
+        (*val - step).clamp(lo, hi)
+    };
+    true
+}
+
+/// Same as [`alt_scroll_slider`], for the f64 values the media panel uses.
+pub fn alt_scroll_slider64(ui: &Ui, rect: egui::Rect, val: &mut f64, lo: f64, hi: f64) -> bool {
+    let Some(dir) = alt_scroll_step(ui, rect) else {
+        return false;
+    };
+    let step = (hi - lo) / 50.0;
+    *val = if dir > 0 {
+        (*val + step).clamp(lo, hi)
+    } else {
+        (*val - step).clamp(lo, hi)
+    };
+    true
+}
+
 /// Collapsible section with card styling.
 /// Returns the inner `Ui` response if the section is open.
 pub fn section(

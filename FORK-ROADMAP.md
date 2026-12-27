@@ -256,21 +256,29 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
 
 ## Done — batch 11
 
-### 1. Alt+scroll steps the effect sliders (backlog #1, first slice)
+### 1. Alt+scroll steps the value sliders (backlog #1)
 
-- **What it does for you**: hold Alt, hover an effect parameter slider (the
-  vec2 X/Y pair included) and scroll — the value moves in fiftieths of its
-  range instead of a drag, and the frame's scroll is consumed so the panel
-  does not scroll away mid-step.
-- **Central detection**: `widgets::alt_scroll_step(ui, rect)` — Alt held +
-  frame scroll delta + pointer over the widget's rect (screen coordinates);
-  each slider row calls it and moves the value by `(hi - lo) / 50`, clamped.
-- The store write happens through the existing change detection
-  (`val != current → store.set`), so presets and dirty tracking see the step
+- **What it does for you**: hold Alt, hover a slider or drag value and
+  scroll — the value steps instead of dragging, and the frame's scroll is
+  consumed so the panel behind does not jump mid-step. Wired: every effect
+  parameter (vec2 X/Y included), the obstacle (spin, display, threshold,
+  elasticity + two generic rows), media (seek + both speed sliders), layer
+  opacity and displace, particle video speed and seek, and the morph hold
+  duration.
+- **Central**: `widgets::alt_scroll_step(ui, rect)` — Alt held + frame
+  scroll delta + `pointer_latest_pos()` inside the widget rect (screen
+  coordinates) → ±1. Three wrappers on top: `alt_scroll_slider` (f32, step
+  `(hi - lo) / 50`), `alt_scroll_slider64` (the media seek's f64) and
+  `alt_scroll_drag` (explicit step for drag values — a fiftieth of a port
+  range would jump a thousand at a time).
+- Store writes run through the existing change detection (`val != current →
+  store.set` / `changed()`), so presets and dirty tracking see the step
   exactly like a drag.
-- Remaining (kept in the backlog): the combos and the other slider families
-  (obstacle, media, setup, cue strip, render panel) — the helper is ready,
-  the sites just need wiring.
+- Kept for the backlog: the combos (render panel, particle blend src/dst,
+  `combo_row` sites) and the integer drag values (setup port/rate,
+  cue_strip via `live_drag`, binding_matrix), plus the particle pose slider
+  (a commit re-rasterizes 2048², it needs throttling) and the shell
+  v-slider.
 - Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
   feature sets; fmt clean.
 
@@ -278,11 +286,14 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Alt+scroll for combos and the remaining slider families** (M, remainder
-   of the old Alt+scroll item) — the detection helper
-   (`widgets::alt_scroll_step`) and the effect-parameter sliders are done
-   (batch 11); wire the combos (particle blend src/dst, render panel, …)
-   and the remaining slider families (obstacle, media, setup, cue strip).
+1. **Alt+scroll for the combos and the remaining drag values** (M, remainder
+   of the old Alt+scroll item) — the sliders are wired (batch 11: effect
+   parameters, obstacle, media, layer opacity/displace, particle video +
+   morph hold); remaining: the combos (render panel, particle blend src/dst,
+   `combo_row` sites) and the integer drag values (setup port/rate,
+   cue_strip beats/transition/hold via `live_drag`, binding_matrix values),
+   plus the particle pose slider (needs commit throttling) and the shell
+   v-slider.
 
 ## Housekeeping
 
