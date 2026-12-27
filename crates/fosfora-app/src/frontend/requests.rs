@@ -122,6 +122,10 @@ pub(super) fn apply(app: &mut App, event_loop: &ActiveEventLoop) {
     apply_where(app, |c| {
         matches!(c, UiCommand::Sim(_) | UiCommand::Obstacle(_))
     });
+
+    // The render workspace's requests, and its dialog's answer.
+    apply_where(app, |c| matches!(c, UiCommand::Render(_)));
+    app.poll_render_dialogs();
     app.poll_obstacle_dialog();
 
     // Media and camera layer requests from the interface.

@@ -133,6 +133,42 @@ fn keep_modals_in_build(app: &mut App, ctx: &egui::Context) {
     }
 }
 
+/// The render workspace's per-frame snapshot: the app's render state plus
+/// the preset names and the recording config the panel edits.
+fn build_render_info(app: &mut App) -> crate::ui::panels::render_panel::RenderInfo {
+    use crate::ui::panels::render_panel::RenderInfo;
+    #[allow(unused_mut)] // only the analyze build writes the render state
+    let mut info = RenderInfo {
+        song: app.render_song.clone(),
+        out: app.render_out.clone(),
+        source: app.render_source.clone(),
+        presets: app
+            .preset_store
+            .presets
+            .iter()
+            .map(|(n, _)| n.clone())
+            .collect(),
+        config: app.recording.config.clone(),
+        ..Default::default()
+    };
+    #[cfg(feature = "analyze")]
+    if let Some(handle) = &app.render_handle {
+        use crate::headless::video::RenderState as Backend;
+        use crate::ui::panels::render_panel::RenderState;
+        info.state = match handle.state() {
+            Backend::Running => RenderState::Running,
+            Backend::Complete => RenderState::Complete,
+            Backend::Error => RenderState::Error,
+            Backend::Cancelled => RenderState::Cancelled,
+        };
+        info.progress = handle.progress();
+        info.frames = handle.frames_encoded();
+        info.error = handle.error();
+        info.output = handle.output();
+    }
+    info
+}
+
 /// The workspace shell, over the selected layer's parameters.
 fn shell(app: &mut App, ctx: &egui::Context, shown: Shown) {
     let Shown {
@@ -156,6 +192,8 @@ fn shell(app: &mut App, ctx: &egui::Context, shown: Shown) {
     let vol_before = (app.volumetric_enabled, app.volumetric_params);
     // Same for Master's post-processing, which no panel marks.
     let pp_before = app.master_postprocess.clone();
+    // The render workspace's snapshot, built before the shell borrows app.
+    let render_info = build_render_info(app);
 
     // Get active layer's param_store (mutable for MIDI badges)
     let active_params = app.layer_stack.active_mut();
@@ -209,6 +247,7 @@ fn shell(app: &mut App, ctx: &egui::Context, shown: Shown) {
                 catalog_thumbs: &mut app.catalog_thumbs,
                 scene: &scene_info,
                 bindings: &app.binding_bus,
+                render_info,
             };
             crate::ui::shell::draw_shell(ctx, app.egui_overlay.visible, &mut shell);
             // Before the modals read their requests; the

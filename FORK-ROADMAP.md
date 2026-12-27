@@ -228,20 +228,37 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
   seven branch scenes rendered + vision-checked (Julia, 6/12-arm flake,
   stretch, power-5 clover Mandelbrot, high/low-power 3D bulbs).
 
+## Done — batch 10
+
+### 1. Render workspace: audio file → video (backlog #1)
+
+- **What it does for you**: a fourth workspace tab, **Render** — pick a song
+  (mp3/wav/flac/…) and a preset or a scene directory, set resolution, fps
+  (24/30/60), codec (H.264/HEVC/AV1), container (MP4/MKV), quality and the
+  hardware-encoder preference, then render the whole song offline to a video
+  file with a progress bar. Cancel removes the half-written file.
+- **Backend** (`headless/video.rs`, analyze-gated): drives the live chain over
+  the decoded song — every hop steps the simulation, every `stride`-th hop is
+  encoded at the output fps; the song file is muxed as ffmpeg input 1
+  (`-map 1:a -shortest`), and encoder detection is the recorder's
+  (`probe_encoders`/`pick_encoder`, NVENC when present).
+- **UI**: `commands/render.rs` (dialogs + start/cancel),
+  `ui/panels/render_panel.rs` (pure draw fn over a `RenderInfo` snapshot),
+  `Workspace::Render` in the tab bar. The settings are the recorder's
+  `RecordingConfig` itself, so the panel edits one shared config.
+- Preset renders export the preset to a temp scene dir (`<name>.json` +
+  one-cue `_scene.json`), which `load_scene_dir` reads unchanged — no new
+  scene plumbing.
+- Without the `analyze` feature the tab still opens; Start reports that the
+  build lacks the decoder (product builds ship with `analyze`).
+- Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
+  feature sets; fmt clean.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Render workspace: audio file → video** (L, mostly assembly) —
-   - headless scene rendering exists (`--render-scene`, `--render-loop`,
-     `headless/scene_renderer.rs`), recording/encoding exists
-     (`recording/`, H.264/HEVC/AV1, MP4/MKV, hardware encode);
-   - audio-file decode exists (`analyze/`, symphonia, `--analyze` driver);
-   - missing: a **Render** tab (4th workspace or panel) tying them
-     together: pick audio file + preset/scene, resolution/fps/bitrate/codec/
-     GPU, progress bar, output path. The offline driver pattern
-     (`drive_with`) is the template for feeding a file through the live chain.
-2. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
+1. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
    scroll → step selection/value without clicking. Implement as central
    egui input handling (pointer-over-widget detection) rather than per widget.
 

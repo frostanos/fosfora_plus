@@ -22,6 +22,7 @@ pub mod particle_panel;
 pub mod postfx_panel;
 pub mod preset_panel;
 pub mod recording_panel;
+pub mod render_panel;
 pub mod scene_panel;
 pub mod shader_editor;
 #[cfg(all(target_os = "windows", feature = "spout"))]

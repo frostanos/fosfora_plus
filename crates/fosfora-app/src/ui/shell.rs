@@ -13,7 +13,7 @@ use egui::{Context, Frame, Margin, ScrollArea};
 
 use super::panels::{
     audio_panel, catalog_panel, cue_strip, layer_panel, media_panel, output_window_panel,
-    param_panel, postfx_panel, preset_panel, scene_panel, stack_panel, status_bar,
+    param_panel, postfx_panel, preset_panel, render_panel, scene_panel, stack_panel, status_bar,
     volumetric_panel,
 };
 use super::{tour, widgets};
@@ -40,19 +40,22 @@ pub enum Workspace {
     Perform,
     Build,
     Setup,
+    Render,
 }
 
 impl Workspace {
-    const ALL: [(Workspace, &'static str); 3] = [
+    const ALL: [(Workspace, &'static str); 4] = [
         (Workspace::Perform, "Perform"),
         (Workspace::Build, "Build"),
         (Workspace::Setup, "Setup"),
+        (Workspace::Render, "Render"),
     ];
 
     pub fn read(ctx: &Context) -> Self {
         ctx.data_mut(|d| match d.get_temp::<u8>(egui::Id::new("v2_workspace")) {
             Some(0) => Workspace::Perform,
             Some(2) => Workspace::Setup,
+            Some(3) => Workspace::Render,
             // Nothing stored yet, or a value from an older build: open on Build.
             _ => Workspace::Build,
         })
@@ -63,6 +66,7 @@ impl Workspace {
             Workspace::Perform => 0,
             Workspace::Build => 1,
             Workspace::Setup => 2,
+            Workspace::Render => 3,
         };
         ctx.data_mut(|d| d.insert_temp(egui::Id::new("v2_workspace"), v));
     }
@@ -72,6 +76,8 @@ impl Workspace {
 /// arguments, so adding a section does not mean threading another parameter
 /// through every call site.
 pub struct ShellState<'a> {
+    /// The render workspace's per-frame snapshot.
+    pub render_info: render_panel::RenderInfo,
     pub audio: &'a mut AudioSystem,
     pub params: &'a mut ParamStore,
     pub shader_error: &'a Option<String>,
@@ -258,6 +264,7 @@ pub fn draw_shell(ctx: &Context, visible: bool, s: &mut ShellState<'_>) {
             None
         }
         Workspace::Setup => Some(setup_workspace(ctx, s, tc.panel)),
+        Workspace::Render => Some(render_workspace(ctx, s, tc.panel)),
     };
     // The modals cover everything left of the output column, between the
     // bars, so the output stays in view under them.
@@ -1196,6 +1203,30 @@ fn setup_workspace(ctx: &Context, s: &mut ShellState<'_>, fill: egui::Color32) -
             output_section(ui, "v2_setup_out", s.display);
         });
     super::setup::draw(ctx, s, fill);
+    output.response.rect.left()
+}
+
+/// Render: pick a song and a scene, choose the encode options, and render
+/// the whole song offline to a video file. The output column stays on the
+/// right, like Setup's.
+fn render_workspace(ctx: &Context, s: &mut ShellState<'_>, fill: egui::Color32) -> f32 {
+    let cols = columns(ctx.content_rect().width());
+    let output = egui::SidePanel::right("v2_render_preview")
+        .exact_width(cols.right)
+        .resizable(false)
+        .frame(panel_frame(fill))
+        .show(ctx, |ui| {
+            output_section(ui, "v2_render_out", s.display);
+        });
+    egui::CentralPanel::default()
+        .frame(panel_frame(fill))
+        .show(ctx, |ui| {
+            egui::ScrollArea::vertical()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    render_panel::draw_render_panel(ui, &s.render_info);
+                });
+        });
     output.response.rect.left()
 }
 

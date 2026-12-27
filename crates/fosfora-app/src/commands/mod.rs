@@ -22,6 +22,7 @@ mod output;
 mod particle;
 mod preset;
 mod recording;
+mod render;
 mod scene;
 mod settings;
 mod sim;
@@ -39,6 +40,7 @@ pub use output::{OutputCommand, Stream};
 pub use particle::{ParticleCommand, ParticleSetting, VideoTransport};
 pub use preset::PresetCommand;
 pub use recording::{RecordingCommand, RecordingSetting};
+pub use render::{RenderCommand, RenderDialog, RenderSource};
 pub use scene::{SceneCommand, TimelineEdit};
 pub use settings::SettingsCommand;
 pub use sim::SimCommand;
@@ -61,6 +63,7 @@ pub enum UiCommand {
     Particle(ParticleCommand),
     Preset(PresetCommand),
     Recording(RecordingCommand),
+    Render(RenderCommand),
     Scene(SceneCommand),
     Settings(SettingsCommand),
     Sim(SimCommand),
@@ -122,6 +125,7 @@ impl App {
             UiCommand::Particle(c) => particle::apply(self, c),
             UiCommand::Preset(c) => preset::apply(self, c),
             UiCommand::Recording(c) => recording::apply(self, c),
+            UiCommand::Render(c) => render::apply(self, c),
             UiCommand::Scene(c) => scene::apply(self, c),
             UiCommand::Settings(c) => settings::apply(self, c),
             UiCommand::Sim(c) => sim::apply(self, c),

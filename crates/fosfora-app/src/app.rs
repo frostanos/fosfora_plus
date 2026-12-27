@@ -292,6 +292,17 @@ pub struct App {
     suboptimal_tried: Option<(u32, u32)>,
     /// The obstacle picture or model dialog, while it is open.
     pub(crate) obstacle_dialog: Option<crossbeam_channel::Receiver<std::path::PathBuf>>,
+    /// The render workspace: its dialogs, the chosen song and output file,
+    /// the scene source, and the running render's handle.
+    pub render_dialog: Option<(
+        crate::commands::RenderDialog,
+        crossbeam_channel::Receiver<std::path::PathBuf>,
+    )>,
+    pub render_song: Option<std::path::PathBuf>,
+    pub render_out: Option<std::path::PathBuf>,
+    pub render_source: crate::commands::RenderSource,
+    #[cfg(feature = "analyze")]
+    pub render_handle: Option<crate::headless::video::VideoRenderHandle>,
     // Particle source loader (background image/video decode)
     pub particle_source_loader: crate::gpu::particle::ParticleSourceLoader,
     /// Background Gaussian-splat scene loader (#1800): decodes .ply/.splat off
@@ -789,6 +800,12 @@ impl App {
             webcam_access_pending: None,
             media_dialog: None,
             obstacle_dialog: None,
+            render_dialog: None,
+            render_song: None,
+            render_out: None,
+            render_source: Default::default(),
+            #[cfg(feature = "analyze")]
+            render_handle: None,
             suboptimal_tried: None,
             particle_source_loader: crate::gpu::particle::ParticleSourceLoader::new(),
             splat_loader: crate::gpu::particle::SplatSceneLoader::new(),

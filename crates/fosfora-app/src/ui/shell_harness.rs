@@ -279,6 +279,7 @@ impl ShellHarness {
         ctx.run(input, |ctx| {
             let active = self.active_layer;
             let mut s = ShellState {
+                render_info: Default::default(),
                 audio: &mut self.audio,
                 params: &mut self.params[active],
                 shader_error: &None,
