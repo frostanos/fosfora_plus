@@ -9,6 +9,7 @@ use crate::params::{ParamDef, ParamStore, ParamValue};
 use crate::ui::panels::osc_panel;
 use crate::ui::theme::colors::theme_colors;
 use crate::ui::theme::tokens::*;
+use crate::ui::widgets;
 use crate::ui::widgets::rows;
 
 const MIDI_BLUE: Color32 = Color32::from_rgb(0x60, 0xA0, 0xE0);
@@ -166,6 +167,15 @@ fn float_row(
                     .clamping(egui::SliderClamping::Always)
                     .show_value(false),
             );
+            if let Some(dir) = widgets::alt_scroll_step(ui, slider.rect) {
+                let (lo, hi) = (*range.start(), *range.end());
+                let step = (hi - lo) / 50.0;
+                *val = if dir > 0 {
+                    (*val + step).clamp(lo, hi)
+                } else {
+                    (*val - step).clamp(lo, hi)
+                };
+            }
             if let Some(live) = live {
                 let t = rows::live_t(
                     f64::from(*range.start()),
@@ -357,12 +367,30 @@ pub fn draw_param_panel(
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     ui.label(RichText::new("X").size(MONO_SIZE).color(tc.text_secondary));
-                    ui.add(egui::Slider::new(&mut val[0], min[0]..=max[0]).show_value(false));
+                    let slider =
+                        ui.add(egui::Slider::new(&mut val[0], min[0]..=max[0]).show_value(false));
+                    if let Some(dir) = widgets::alt_scroll_step(ui, slider.rect) {
+                        let step = (max[0] - min[0]) / 50.0;
+                        val[0] = if dir > 0 {
+                            (val[0] + step).clamp(min[0], max[0])
+                        } else {
+                            (val[0] - step).clamp(min[0], max[0])
+                        };
+                    }
                 });
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 4.0;
                     ui.label(RichText::new("Y").size(MONO_SIZE).color(tc.text_secondary));
-                    ui.add(egui::Slider::new(&mut val[1], min[1]..=max[1]).show_value(false));
+                    let slider =
+                        ui.add(egui::Slider::new(&mut val[1], min[1]..=max[1]).show_value(false));
+                    if let Some(dir) = widgets::alt_scroll_step(ui, slider.rect) {
+                        let step = (max[1] - min[1]) / 50.0;
+                        val[1] = if dir > 0 {
+                            (val[1] + step).clamp(min[1], max[1])
+                        } else {
+                            (val[1] - step).clamp(min[1], max[1])
+                        };
+                    }
                 });
 
                 #[expect(

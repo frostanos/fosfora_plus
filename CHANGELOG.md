@@ -6,6 +6,7 @@
 ## Unreleased
 
 ### Added
+- **Alt+scroll steps effect sliders.** Hold Alt, hover a parameter slider and scroll: the value moves in fifty steps across its range instead of a drag — and the panel underneath stays put while you step.
 - **Render workspace — render the whole song to a video file.** The new fourth tab picks a song and a preset (or a scene directory), shares the recorder's resolution, frame rate, codec, container, quality and hardware-encoder settings, and renders the lot to MP4 or MKV with a progress bar; cancelling removes the half-written file.
 - **Fractals 3D — a raymarched Mandelbulb with a tunable exponent.** Power morphs the bulb from a rounded blob into a spiky sixteen-armed monster; detail deepens the iteration, zoom dives the camera, spin orbits, tilt raises the viewpoint, and hue, spread and glow colour the surface. Bass and kick pop the dive, loudness lifts the brightness. Found in the catalog's 3d family.
 - **Fractals 2D — Mandelbrot, Julia and a Koch-style snowflake.** One mode fader picks the set; power morphs the sets and the snowflake's arm count, tilt warps the plane, and x/y pan the Mandelbrot view, pick Julia's constant or stretch the crystal. Smooth escape-time colouring mixes with an orbit trap for structure. Found in the catalog's Light and pattern family.

@@ -254,13 +254,35 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
 - Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
   feature sets; fmt clean.
 
+## Done — batch 11
+
+### 1. Alt+scroll steps the effect sliders (backlog #1, first slice)
+
+- **What it does for you**: hold Alt, hover an effect parameter slider (the
+  vec2 X/Y pair included) and scroll — the value moves in fiftieths of its
+  range instead of a drag, and the frame's scroll is consumed so the panel
+  does not scroll away mid-step.
+- **Central detection**: `widgets::alt_scroll_step(ui, rect)` — Alt held +
+  frame scroll delta + pointer over the widget's rect (screen coordinates);
+  each slider row calls it and moves the value by `(hi - lo) / 50`, clamped.
+- The store write happens through the existing change detection
+  (`val != current → store.set`), so presets and dirty tracking see the step
+  exactly like a drag.
+- Remaining (kept in the backlog): the combos and the other slider families
+  (obstacle, media, setup, cue strip, render panel) — the helper is ready,
+  the sites just need wiring.
+- Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
+  feature sets; fmt clean.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-1. **Alt+scroll list/slider stepping** (M) — hold Alt, hover a combo/slider,
-   scroll → step selection/value without clicking. Implement as central
-   egui input handling (pointer-over-widget detection) rather than per widget.
+1. **Alt+scroll for combos and the remaining slider families** (M, remainder
+   of the old Alt+scroll item) — the detection helper
+   (`widgets::alt_scroll_step`) and the effect-parameter sliders are done
+   (batch 11); wire the combos (particle blend src/dst, render panel, …)
+   and the remaining slider families (obstacle, media, setup, cue strip).
 
 ## Housekeeping
 

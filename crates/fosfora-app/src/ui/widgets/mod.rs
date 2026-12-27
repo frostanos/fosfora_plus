@@ -142,6 +142,27 @@ pub fn layout_row<R>(ui: &mut Ui, layout: egui::Layout, add: impl FnOnce(&mut Ui
     ui.allocate_ui_with_layout(size, layout, add).inner
 }
 
+/// Alt + scroll over a widget: the step direction (-1 or +1) when Alt is
+/// held, the pointer is over `rect` (screen coordinates), and this frame has
+/// a scroll delta. Consumes the frame's scroll so a scroll area behind the
+/// widget does not jump while stepping.
+pub fn alt_scroll_step(ui: &Ui, rect: egui::Rect) -> Option<i32> {
+    let ctx = ui.ctx();
+    if !ctx.input(|i| i.modifiers.alt) {
+        return None;
+    }
+    let delta = ctx.input(|i| i.raw_scroll_delta.y);
+    if delta.abs() <= f32::EPSILON {
+        return None;
+    }
+    let pos = ctx.pointer_latest_pos()?;
+    if !rect.contains(pos) {
+        return None;
+    }
+    ctx.input_mut(|i| i.raw_scroll_delta = egui::Vec2::ZERO);
+    Some(if delta > 0.0 { 1 } else { -1 })
+}
+
 /// Collapsible section with card styling.
 /// Returns the inner `Ui` response if the section is open.
 pub fn section(
