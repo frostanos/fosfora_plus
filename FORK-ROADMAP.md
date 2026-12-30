@@ -368,16 +368,48 @@ different sets, and only a single 3D variant.
 - Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
   feature sets; fmt clean.
 
+## Done — batch 16
+
+The user's flythrough wish: one 3D fractal left as it is (the Mandelbulb)
+plus a second one you fly through.
+
+- **Fractal Flight** (`fractal_flythrough.wgsl` + `.pfx`, family
+  `fractals`): a raymarched Mandelbox with the camera riding a path
+  through the folded structure. The DE is Rrrola's Mandelbox form (box
+  fold, sphere fold, running derivative in `q.w`), taken from the MIT
+  reference implementation (RYAN-RC/fractal-flight) rather than
+  re-derived — the batch 9 rule (a guessed DE fails) applies.
+- **Endless feel**: the path frequencies (angle 0.35, radius 0.217,
+  height 0.131) are incommensurate, so the flight never repeats within a
+  session; the phase comes from the integrated `spin` rate, keeping
+  renders reproducible and loop-export safe.
+- **Camera outside the attractor**: `dist = mix(5.5, 1.8, zoom) / pop`
+  keeps the camera out of the solid — inside it, the screen fills with a
+  wall; the bass/kick `pop` and the radius weave push it toward the
+  surface for near-misses.
+- **Aliasing cliff**: the Mandelbox's fine cubic detail turns to moiré
+  at low render resolutions — iterations are capped at 4..7 (default 5),
+  verified clean at 640x360 and 1280x720 via the render loop + vision.
+  The reference hides this with temporal AA; that would be the way to
+  afford more iterations.
+- **Glow sharpened**: the flight runs inside the dense field, where the
+  Mandelbulb's outdoor glow accumulation (exp(-d·22)·0.035) saturated
+  the whole frame orange — now exp(-d·45)·0.02, accenting near-surfaces
+  instead of washing.
+- **Bounding-sphere early-out** (R_BOUND 5) keeps empty rays cheap; the
+  DE runs a fixed iteration count (the box fold re-centres every point,
+  so there is no natural escape to break on).
+- **DLSS**: proprietary (NVIDIA SDK) — not integrable. The levers that
+  remain are the detail fader, the iteration cap and offline rendering
+  (batch 10), which removes the real-time constraint entirely.
+- Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on
+  both feature sets; fmt clean.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-- **Batch 16 — infinite fractal flythrough.** A second 3D variant: fly
-  endlessly through a fractal world (Mandelbox-style distance field, research
-  open-source references first — the batch 9 rule applies to the DE math).
-  DLSS is proprietary; the realistic speed levers are internal resolution
-  scaling and adaptive iteration, and rendering offline removes the
-  real-time constraint entirely.
+_Clear — every wishlist item is done (batches 1–16)._
 
 ## Housekeeping
 
