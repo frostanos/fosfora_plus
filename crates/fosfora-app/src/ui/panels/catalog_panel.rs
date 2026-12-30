@@ -20,7 +20,7 @@ use crate::ui::theme::colors::theme_colors;
 /// The families an effect's `category` names, in tab order. The tabs are for
 /// finding a look, so they say what an effect looks like or works on, not how
 /// it is built — how it is built is in each picture's tooltip.
-pub const FAMILIES: [(&str, &str, &str); 8] = [
+pub const FAMILIES: [(&str, &str, &str); 9] = [
     (
         "particles",
         "Particles",
@@ -38,6 +38,11 @@ pub const FAMILIES: [(&str, &str, &str); 8] = [
         "Light, geometry, spectra and scopes",
     ),
     ("3d", "3D", "Scenes and flythroughs with depth"),
+    (
+        "fractals",
+        "Fractals",
+        "Escape-time sets, crystals, bulbs and fractal flights",
+    ),
     (
         "media",
         "Your media",

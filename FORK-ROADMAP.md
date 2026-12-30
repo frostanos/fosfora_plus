@@ -343,11 +343,41 @@ Upstream rules still apply to anything we might send back: see `CLAUDE.md`
 - Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
   feature sets; fmt clean.
 
+## Done — batch 15
+
+Fractal feedback from the user: one mode slider hiding three fundamentally
+different sets, and only a single 3D variant.
+
+- **Catalog family `fractals`** added after `3d` (FAMILIES is now 9 wide).
+  Three new single-set effects with parameters fitted to each set:
+  Mandelbrot (exponent, detail, zoom, centre pan, warp, hue, spread), Julia
+  (constant x/y, exponent, detail, zoom, warp) and a Koch-style Snowflake
+  (arms, depth, size, twist, branch, edge, stretch).
+- `fractals_2d.pfx` is `hidden: true` — saved scenes still load it, the
+  catalog no longer lists it. `fractals_3d.pfx` moved to the new family; its
+  display name stays "Fractals 3D" because presets resolve effects by display
+  name (`app.rs`: `.position(|e| e.name == lp.effect_name)`) — renaming would
+  break saved scenes and the autosave session.
+- The new shaders copy `escape2d`, `sd_star` and `snowflake_de` verbatim from
+  `fractals_2d.wgsl` (batch 9 rule: never retype verified math). Parameter
+  layout: 9 inputs each, `spin` rate slot at `param(9)`.
+- Thumbnails rebuilt via `build_thumbnails.py --effects mandelbrot,julia,snowflake`;
+  all three verified by vision (classic cardioid + mini-brots, dendrite
+  spiral, six-fold crystal). The script's auto-picked still can look blown
+  out on loud frames — a manual `--render-scene` frame is the honest check.
+- Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on both
+  feature sets; fmt clean.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-_Backlog clear — every wishlist item is done (batches 1–14)._
+- **Batch 16 — infinite fractal flythrough.** A second 3D variant: fly
+  endlessly through a fractal world (Mandelbox-style distance field, research
+  open-source references first — the batch 9 rule applies to the DE math).
+  DLSS is proprietary; the realistic speed levers are internal resolution
+  scaling and adaptive iteration, and rendering offline removes the
+  real-time constraint entirely.
 
 ## Housekeeping
 
