@@ -6,6 +6,7 @@
 ## Unreleased
 
 ### Added
+- **Infinite zoom for Mandelbrot and Julia.** A new `zoom_rate` fader — bindable to a button — dives the view endlessly deeper into the set; the fader sets the dive speed (negative zooms back out). Mandelbrot's `center_x`/`center_y` pick the dive target: a fine boundary spot such as the seahorse valley gives the richest deep dives.
 - **Snowflake Flight — an endless flight through a field of Koch snowflake crystals.** The Fractals family's second flythrough: thin crystal plates repeated on a three-dimensional lattice, with the camera weaving through the gaps and hovering just off them without ever landing. Size grows the crystals, cell spaces the lattice, detail deepens the branches; bass and kick dive the camera in.
 - **More render settings, DaVinci-style.** The Render workspace gains an encoding speed (Fast / Balanced / Quality — render time against file size), an audio codec (AAC, Opus or lossless PCM) and an audio bitrate (128–320 kb/s), alongside the existing codec, container, resolution, frame rate, quality and hardware-encoder choices. The settings are shared with the recorder, so a change in one place applies to both.
 - **Fractal Flight — an endless flight through a Mandelbox world.** The
@@ -30,6 +31,7 @@
 - **Fractal Flight keeps its distance.** The camera can no longer dive into the Mandelbox: a clearance push slides it back out whenever the weave or the bass brings it too close, so the flight hovers "almost there" without ever arriving. The spin fader now spans a real flight range and holds the camera in place at 0, and the opening distance frames the world as an object instead of a wall.
 
 ### Fixed
+- **Snowflake Flight shows crystal plates again, not round blobs.** The lattice's bounding-sphere cull treated the invisible sphere as a surface, so rays registered hits on it and shaded smooth blobs. The cull now fires only well outside each crystal, and crystal sizes are clamped to their cell so neighbours never merge.
 - **The exe finds its effects no matter where it is started from.** Double-clicking the build inside `target/release/` used to open an empty catalog — the app only looked for `assets/` in the start folder or beside the exe, and now also searches the folders above it.
 - **Leaving or entering full screen no longer floods the log.** On Wayland with an NVIDIA card, every frame after pressing F logged `Suboptimal present`. The app now sets the surface up again when the driver asks for it.
 - **Cancelling the obstacle file dialog no longer disables it.** After a cancelled Load Image or Load Model dialog, neither button opened a dialog again until the app was restarted.

@@ -53,13 +53,15 @@ fn fs_main(@builtin(position) frag_coord: vec4f) -> @location(0) vec4f {
     let p = (uv - 0.5) * vec2f(aspect, 1.0);
 
     // param(0) exponent, (1) detail, (2) zoom, (3) centre x, (4) centre y,
-    // (5) spin speed, (6) warp, (7) hue, (8) spread; param(9) is the
-    // engine-integrated spin rate.
+    // (5) spin speed, (6) warp, (7) hue, (8) spread, (9) zoom rate; param(10)
+    // is the engine-integrated spin rate, param(11) the zoom-rate integral —
+    // the endless dive.
     let pw = 2.0 + param(0u) * 6.0;
     let max_iter = 48u + u32(param(1u) * 256.0);
     let zoom = param(2u);
     let centre = vec2f(param(3u), param(4u));
-    let spin = param(9u);
+    let spin = param(10u);
+    let zoom_phase = param(11u);
     let warp = (param(6u) - 0.5) * 0.5;
     let hue_p = param(7u);
     let spread = param(8u);
@@ -69,9 +71,14 @@ fn fs_main(@builtin(position) frag_coord: vec4f) -> @location(0) vec4f {
     let bright = min(1.0 + u.rms * 0.25, 1.25);
     let hue = fract(hue_p + u.centroid * 0.08);
 
-    // Log zoom around the centre, then a screen-space warp.
+    // Log zoom around the centre, then a screen-space warp. The zoom fader
+    // sets the base depth; the zoom-rate integral drives an endless dive
+    // deeper into the set (the sign is negative because a larger `span` means
+    // a wider view). The floor stops the span from underflowing to zero on a
+    // full zoom-out.
     let bailout = 4.0;
-    let span = 3.4 * exp(-zoom * 7.0) / pop;
+    let z_deep = zoom - zoom_phase * 0.1;
+    let span = max(3.4 * exp(-z_deep * 7.0) / pop, 1e-8);
     let ra = spin * 0.15;
     let cr = cos(ra);
     let sr = sin(ra);

@@ -82,13 +82,16 @@ fn fold_axis(p: f32, cell: f32, hc: f32) -> f32 {
 fn snowflake_field(p: vec3f, R: f32, depth: u32, cell: f32) -> f32 {
     let hc = 0.5 * cell;
     let q = vec3f(fold_axis(p.x, cell, hc), fold_axis(p.y, cell, hc), fold_axis(p.z, cell, hc));
-    // Bounding sphere around the crystal (flake reaches ~1.7·R, clamped
-    // to the cell so empty rays skip the fold cheaply but never overshoot
-    // a neighbour).
-    let rs = min(sqrt(3.0 * R * R + THICK * THICK), 0.5 * cell);
+    // Far cull: the crystal fits inside a sphere of radius `reach` around
+    // the cell centre, so a point farther out is at least `lq - reach` from
+    // any plate. The old version culled against the bounding sphere itself,
+    // so the marcher crawled along an invisible shell and registered hits on
+    // it — round blobs instead of crystals. The cull now fires only well
+    // outside the crystal, where the glow term is already negligible.
+    let reach = 1.8 * R + THICK;
     let lq = length(q);
-    if (lq > rs) {
-        return lq - rs;
+    if (lq > reach + 0.4) {
+        return lq - reach;
     }
     let d2 = snowflake_de(q.xy / R, depth, K, R_IN, TWIST, N_ARMS) * R;
     let dz = abs(q.z) - THICK;
@@ -128,9 +131,11 @@ fn fs_main(@builtin(position) frag_coord: vec4f) -> @location(0) vec4f {
     // param(0) size, (1) detail, (1) cell lattice, (3) spin (speed fader;
     // the integrated phase is param(8)), (4) weave, (5) hue, (6) spread,
     // (7) glow.
-    let R = 0.5 + clamp(param(0u), 0.0, 1.0) * 0.7;
-    let depth = 1u + u32(clamp(param(1u), 0.0, 1.0) * 2.0);
     let cell = 3.2 + clamp(param(2u), 0.0, 1.0) * 1.2;
+    let depth = 1u + u32(clamp(param(1u), 0.0, 1.0) * 2.0);
+    // Crystal radius, clamped so a crystal never overflows its cell — the
+    // flake reaches ~1.74 flake-units, and 0.28·cell keeps the gaps open.
+    let R = min(0.5 + clamp(param(0u), 0.0, 1.0) * 0.7, 0.28 * cell);
     let s = param(8u) * 3.0;
     let weave = param(4u);
     let hue_p = param(5u);

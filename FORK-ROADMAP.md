@@ -440,11 +440,36 @@ workspace offered too little choice next to DaVinci Resolve's Deliver page.
   dome); an `OVERRIDES` entry now takes the 19 s dive between crystals.
 - Gates: suite 1393/0/147; clippy clean on both feature sets; fmt clean.
 
+## Done — batch 18
+
+User testing after batch 17: Snowflake Flight rendered round floating blobs
+instead of crystal plates, and the 2D fractals wanted an endless zoom.
+
+- **Snowflake Flight blob fix** (`snowflake_flight.wgsl`): the per-cell
+  bounding-sphere cull returned `lq - rs`, so the marcher crawled along — and
+  registered hits on — the invisible sphere, shading a blob at every lattice
+  point; `rs` was also clamped below the flake's real reach (~1.74·R), so tips
+  tunnelled. The cull now fires only past `1.8·R + THICK + 0.4` (conservative,
+  and out of the glow's range), and `R` is clamped to `0.28·cell` so a crystal
+  never overflows its cell. Verified: flat fractal-edged plates with depth, no
+  spheres.
+- **Infinite zoom** (`julia`/`mandelbrot` `.wgsl` + `.pfx`): a new `zoom_rate`
+  Float input listed under `rates` — the engine integrates `value·dt` into a
+  slot after the packed params, which shifts the spin integral from param(9) to
+  param(10) and puts the zoom phase at param(11). The shader does
+  `z_deep = zoom - zoom_phase·0.1`, `span = max(3.4·exp(-z_deep·7)/pop, 1e-8)`.
+  The minus sign is the trap: a larger `span` is a *wider* view, so diving in
+  means *decreasing* `z_deep` (the first cut increased it and zoomed out to a
+  dot). Bipolar fader (-1..1): a button sets 1 (dive) / 0 (hold); negative
+  zooms back out. Verified at the seahorse valley (centre -0.7436/0.1318):
+  magnified boundary structure by 4 s, rich self-similar detail by 11 s; the
+  float32 wall (~span 1e-6) blocks deeper — noted, not clamped.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-_Clear — every wishlist item is done (batches 1–17). Optional follow-ups, not ordered: render range (in/out), individual-clip mode, temporal AA for the flights (would allow more Mandelbox iterations at low resolution), the new render-setting rows in the recorder UI._
+_Clear — every wishlist item is done (batches 1–18). Optional follow-ups, not ordered: render range (in/out), individual-clip mode, temporal AA for the flights, the new render-setting rows in the recorder UI, and a clamp/ease-out so the infinite-zoom dive eases to a stop at deep detail instead of reaching the float32 wall._
 
 ## Housekeeping
 
