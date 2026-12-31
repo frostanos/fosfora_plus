@@ -294,21 +294,25 @@ impl VideoPipe {
             "-c:v",
             encoder,
         ]);
+        let preset = crate::recording::encoder::speed_preset(encoder, args.config.encode_speed);
         if encoder.contains("nvenc") {
             cmd.args([
                 "-preset",
-                "p7",
+                preset,
                 "-cq",
                 &args.config.quality.to_string(),
                 "-b:v",
                 "0",
             ]);
-        } else if encoder == "libx264" || encoder == "libx265" {
-            cmd.args(["-crf", &args.config.quality.to_string(), "-preset", "fast"]);
-        } else if encoder == "libsvtav1" {
-            cmd.args(["-crf", &args.config.quality.to_string(), "-preset", "6"]);
+        } else if encoder == "libx264" || encoder == "libx265" || encoder == "libsvtav1" {
+            cmd.args(["-crf", &args.config.quality.to_string(), "-preset", preset]);
         }
-        cmd.args(["-c:a", "aac", "-b:a", "192k"]);
+        for arg in crate::recording::encoder::audio_args(
+            args.config.audio_codec,
+            args.config.audio_bitrate,
+        ) {
+            cmd.arg(arg);
+        }
         if args.config.container == Container::Mp4 {
             cmd.args(["-movflags", "+faststart"]);
         }

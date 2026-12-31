@@ -6,6 +6,8 @@
 ## Unreleased
 
 ### Added
+- **Snowflake Flight — an endless flight through a field of Koch snowflake crystals.** The Fractals family's second flythrough: thin crystal plates repeated on a three-dimensional lattice, with the camera weaving through the gaps and hovering just off them without ever landing. Size grows the crystals, cell spaces the lattice, detail deepens the branches; bass and kick dive the camera in.
+- **More render settings, DaVinci-style.** The Render workspace gains an encoding speed (Fast / Balanced / Quality — render time against file size), an audio codec (AAC, Opus or lossless PCM) and an audio bitrate (128–320 kb/s), alongside the existing codec, container, resolution, frame rate, quality and hardware-encoder choices. The settings are shared with the recorder, so a change in one place applies to both.
 - **Fractal Flight — an endless flight through a Mandelbox world.** The
   second 3D fractal in the Fractals family: the camera weaves along a path
   whose angle, radius and height never repeat together, scale morphs the
@@ -22,6 +24,10 @@
 - **Hand-drawn curves for the S-curve transform.** The curve picker gains a "custom…" entry that opens a small canvas editor: drag points, double-click to add, right-click to remove. The curve is evaluated with monotone cubic interpolation (Fritsch–Carlson — no overshoot), and named curves stay available as presets: "custom…" starts from the shape you had selected.
 - **Transforms can be reordered by dragging.** In an expanded binding card, grab a transform's name ("× Scale") and drag it up or down the chain — an accent line marks where it will land, and releasing applies the move. Chain order is signal order, so a Deadzone can now run before a Scale.
 - **The binding matrix can focus on one layer.** A new combo in the matrix header picks the active layer (the default — it follows the stack's selection), all layers (the old everything-at-once view), or one pinned layer. Cards, the target column and the in-card target pickers filter together, and the scope-tab counts show what a click would reveal.
+
+### Changed
+
+- **Fractal Flight keeps its distance.** The camera can no longer dive into the Mandelbox: a clearance push slides it back out whenever the weave or the bass brings it too close, so the flight hovers "almost there" without ever arriving. The spin fader now spans a real flight range and holds the camera in place at 0, and the opening distance frames the world as an object instead of a wall.
 
 ### Fixed
 - **The exe finds its effects no matter where it is started from.** Double-clicking the build inside `target/release/` used to open an empty catalog — the app only looked for `assets/` in the start folder or beside the exe, and now also searches the folders above it.

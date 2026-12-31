@@ -11,7 +11,7 @@ use crossbeam_channel::Receiver;
 use crate::audio::capture::RingBuffer;
 use crate::gpu::frame_capture::FrameBytes;
 
-use super::types::{Container, RecordingConfig, VideoCodec};
+use super::types::{AudioCodec, Container, EncodeSpeed, RecordingConfig, VideoCodec};
 
 /// Frame data sent from the render thread to the encoder thread.
 pub struct VideoFrame {
@@ -27,6 +27,47 @@ pub struct VideoFrame {
 pub struct AudioSource {
     pub ring: Arc<RingBuffer>,
     pub sample_rate: u32,
+}
+
+/// The encoder-specific speed preset for a chosen [`EncodeSpeed`]. Every
+/// encoder family spells its presets differently; an unknown encoder gets
+/// an empty string, and the caller then omits the preset argument so the
+/// encoder keeps its own default.
+pub fn speed_preset(encoder: &str, speed: EncodeSpeed) -> &'static str {
+    if encoder.contains("nvenc") {
+        match speed {
+            EncodeSpeed::Fast => "p3",
+            EncodeSpeed::Balanced => "p5",
+            EncodeSpeed::Quality => "p7",
+        }
+    } else if encoder == "libx264" || encoder == "libx265" {
+        match speed {
+            EncodeSpeed::Fast => "veryfast",
+            EncodeSpeed::Balanced => "fast",
+            EncodeSpeed::Quality => "slow",
+        }
+    } else if encoder == "libsvtav1" {
+        // SVT-AV1 counts down: higher numbers render faster.
+        match speed {
+            EncodeSpeed::Fast => "8",
+            EncodeSpeed::Balanced => "6",
+            EncodeSpeed::Quality => "4",
+        }
+    } else {
+        ""
+    }
+}
+
+/// The ffmpeg arguments for the audio track in the chosen codec. PCM is
+/// lossless and carries no bitrate; the lossy codecs encode at the
+/// configured kilobits per second.
+pub fn audio_args(codec: AudioCodec, bitrate_kbps: u32) -> Vec<String> {
+    let k = format!("{bitrate_kbps}k");
+    match codec {
+        AudioCodec::Aac => vec!["-c:a".into(), "aac".into(), "-b:a".into(), k],
+        AudioCodec::Opus => vec!["-c:a".into(), "libopus".into(), "-b:a".into(), k],
+        AudioCodec::Pcm => vec!["-c:a".into(), "pcm_s16le".into()],
+    }
 }
 
 /// Available encoder info (cached from ffmpeg probe).
@@ -262,19 +303,19 @@ pub fn spawn_ffmpeg(
     // Video encoder + quality settings
     cmd.args(["-c:v", encoder_name]);
 
+    let preset = speed_preset(encoder_name, config.encode_speed);
     if encoder_name.contains("nvenc") {
         cmd.args([
             "-preset",
-            "p7",
+            preset,
             "-cq",
             &config.quality.to_string(),
             "-b:v",
             "0",
         ]);
-    } else if encoder_name == "libx264" || encoder_name == "libx265" {
-        cmd.args(["-crf", &config.quality.to_string(), "-preset", "fast"]);
-    } else if encoder_name == "libsvtav1" {
-        cmd.args(["-crf", &config.quality.to_string(), "-preset", "6"]);
+    } else if encoder_name == "libx264" || encoder_name == "libx265" || encoder_name == "libsvtav1"
+    {
+        cmd.args(["-crf", &config.quality.to_string(), "-preset", preset]);
     }
 
     // Output pixel format
@@ -282,7 +323,9 @@ pub fn spawn_ffmpeg(
 
     // Audio encoder (if audio input present)
     if audio_fifo.is_some() {
-        cmd.args(["-c:a", "aac", "-b:a", "192k"]);
+        for arg in audio_args(config.audio_codec, config.audio_bitrate) {
+            cmd.arg(arg);
+        }
     }
 
     // Container-specific

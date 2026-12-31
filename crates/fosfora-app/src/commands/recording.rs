@@ -6,7 +6,7 @@ use super::UiCommand;
 use crate::app::App;
 use crate::gpu::types::OutputResolution;
 use crate::recording::encoder::AudioSource;
-use crate::recording::types::{Container, RecordingConfig, VideoCodec};
+use crate::recording::types::{AudioCodec, Container, EncodeSpeed, RecordingConfig, VideoCodec};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum RecordingCommand {
@@ -27,6 +27,12 @@ pub enum RecordingSetting {
     Container(Container),
     PreferHardware(bool),
     RecordAudio(bool),
+    /// Encoder speed preset — render time against file size.
+    EncodeSpeed(EncodeSpeed),
+    /// Audio codec for the sound track.
+    AudioCodec(AudioCodec),
+    /// Audio bitrate in kbps (AAC/Opus).
+    AudioBitrate(u32),
 }
 
 impl RecordingSetting {
@@ -39,6 +45,9 @@ impl RecordingSetting {
             Self::Container(v) => config.container = v,
             Self::PreferHardware(v) => config.use_hw_encoder = v,
             Self::RecordAudio(v) => config.record_audio = v,
+            Self::EncodeSpeed(v) => config.encode_speed = v,
+            Self::AudioCodec(v) => config.audio_codec = v,
+            Self::AudioBitrate(v) => config.audio_bitrate = v,
         }
     }
 }
@@ -158,6 +167,27 @@ mod tests {
             set(RecordingSetting::RecordAudio(true)),
             RecordingConfig {
                 record_audio: true,
+                ..b.clone()
+            }
+        );
+        assert_eq!(
+            set(RecordingSetting::EncodeSpeed(EncodeSpeed::Quality)),
+            RecordingConfig {
+                encode_speed: EncodeSpeed::Quality,
+                ..b.clone()
+            }
+        );
+        assert_eq!(
+            set(RecordingSetting::AudioCodec(AudioCodec::Opus)),
+            RecordingConfig {
+                audio_codec: AudioCodec::Opus,
+                ..b.clone()
+            }
+        );
+        assert_eq!(
+            set(RecordingSetting::AudioBitrate(320)),
+            RecordingConfig {
+                audio_bitrate: 320,
                 ..b
             }
         );

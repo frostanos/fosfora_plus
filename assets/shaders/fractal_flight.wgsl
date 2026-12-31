@@ -21,6 +21,10 @@ const R_BOUND: f32 = 6.5;
 // Sphere-fold radius squared and fold limit — classic Mandelbox values.
 const MR2: f32 = 0.25;
 const FL: f32 = 1.0;
+// Clearance the camera keeps from the surface: the weave and the bass pop
+// push it close, but it is never allowed to arrive — "almost there, never
+// touching" is the flight's whole feel.
+const SAFE: f32 = 0.55;
 
 struct March {
     t: f32,
@@ -108,7 +112,10 @@ fn fs_main(@builtin(position) frag_coord: vec4f) -> @location(0) vec4f {
     // is for high-resolution renders.
     let iters = 4u + u32(clamp(param(1u), 0.0, 1.0) * 3.0);
     let zoom = param(2u);
-    let s = param(8u);
+    // The integrated spin is the flight phase. Gain 3 turns the fader's
+    // range into a real flight speed; at 0 the integral holds and the
+    // camera freezes mid-air — "permanent flight or not" is one fader.
+    let s = param(8u) * 3.0;
     let weave = param(4u);
     let hue_p = param(5u);
     let spread = param(6u);
@@ -121,16 +128,28 @@ fn fs_main(@builtin(position) frag_coord: vec4f) -> @location(0) vec4f {
 
     // The flight path: angle, radius and height each run at their own
     // frequency, so the weave never repeats — the world feels endless.
-    // The base distance keeps the camera OUTSIDE the attractor (flying
-    // into the solid would just fill the screen with a near wall); the
-    // radius weave and the bass pop dip it close to the surface for
-    // near-misses.
-    let dist = mix(5.5, 1.8, zoom) / pop;
+    // The base distance keeps the camera OUTSIDE the filament zone (inside
+    // it, the view is a flat porous wall); the bass pop and the radius
+    // weave dive it toward the surface for near-misses, and the SAFE push
+    // below keeps those dives from ever arriving.
+    let dist = mix(8.0, 2.6, zoom) / pop;
     let h_amp = dist * 0.55 * weave;
     let ang = s * 0.35;
     let rad = dist * (1.0 + 0.25 * sin(s * 0.217 + 0.7));
     let h = h_amp * sin(s * 0.131 + 2.1);
-    let ro = vec3f(cos(ang) * rad, h, sin(ang) * rad);
+    var ro = vec3f(cos(ang) * rad, h, sin(ang) * rad);
+    // Keep the camera off the surface: when the weave or the bass pop
+    // brings it within SAFE of the field, scale it radially outward
+    // until the clearance holds again. The flight hovers "almost there"
+    // and never arrives, however hard the audio pushes.
+    var d_cam = mandelbox_de(ro, sc, iters);
+    if (d_cam < SAFE) {
+        for (var i = 0u; i < 3u; i++) {
+            let rl = max(length(ro), 1e-3);
+            ro *= 1.0 + max(SAFE - d_cam, 0.0) / rl;
+            d_cam = mandelbox_de(ro, sc, iters);
+        }
+    }
     // Look ahead along the path, biased toward the centre — a forward
     // flight feel rather than a side-on orbit.
     let s2 = s + 3.0;

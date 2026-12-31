@@ -405,11 +405,46 @@ plus a second one you fly through.
 - Gates: suite 1392 passed / 0 failed / 147 ignored; clippy clean on
   both feature sets; fmt clean.
 
+## Done — batch 17
+
+User feedback: the flight sat too close to the structure and lacked a
+permanent-flight control; a snowflake variant was wanted; and the render
+workspace offered too little choice next to DaVinci Resolve's Deliver page.
+
+- **Fractal Flight keeps its distance**: a radial clearance push (SAFE
+  0.55) scales the camera back out whenever the weave or the bass pop
+  brings it within 0.55 of the Mandelbox — "almost there, never arriving".
+  The spin rate gained a ×3 gain so the fader spans a real flight range;
+  0 freezes the camera in place (the "don't fly" switch). The base
+  distance widened to `mix(8.0, 2.6, zoom) / pop` so the opening frames
+  the world as an object instead of a filament wall.
+- **Snowflake Flight** (`snowflake_flight.wgsl`/`.pfx`, family
+  `fractals`): the 2D Koch flake (SDF copied verbatim from
+  `fractals_2d.wgsl`), scaled, extruded into thin plates and tiled on a
+  3D lattice (the mod-fold is a local isometry, so the field stays exact;
+  a bounding-sphere early-out keeps empty space cheap). The camera weaves
+  through the gaps on the same incommensurate path; a gradient push keeps
+  it off every plate. The field is unsigned, so tetrahedral normals
+  cancel at the surface — shading takes its normal from screen-space
+  derivatives (`cross(dpdx, dpdy)`, flipped against the ray). Ambient
+  0.16 so close passes stay readable.
+- **Render settings (DaVinci-style)**: `EncodeSpeed` (Fast/Balanced/
+  Quality → x264/x265 veryfast/fast/slow, NVENC p3/p5/p7, SVT-AV1
+  8/6/4), `AudioCodec` (AAC/Opus/PCM) and `audio_bitrate` (128–320 kb/s)
+  in `RecordingConfig`, applied in both ffmpeg paths (`spawn_ffmpeg`
+  live, `VideoPipe::spawn` offline) through shared `speed_preset` /
+  `audio_args` helpers. Three new Alt+scroll-capable rows in the Render
+  workspace; the recorder UI keeps the old rows (the config is shared).
+- `build_thumbnails.py` (the script lives in `scripts/`, not `tools/`):
+  its auto-picked Snowflake Flight still came from a close pass (a smooth
+  dome); an `OVERRIDES` entry now takes the 19 s dive between crystals.
+- Gates: suite 1393/0/147; clippy clean on both feature sets; fmt clean.
+
 ## Backlog — planned orders
 
 Anchors are where the work lands, effort is rough (S/M/L).
 
-_Clear — every wishlist item is done (batches 1–16)._
+_Clear — every wishlist item is done (batches 1–17). Optional follow-ups, not ordered: render range (in/out), individual-clip mode, temporal AA for the flights (would allow more Mandelbox iterations at low resolution), the new render-setting rows in the recorder UI._
 
 ## Housekeeping
 

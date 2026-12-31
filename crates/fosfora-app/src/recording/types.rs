@@ -69,6 +69,57 @@ impl Container {
     }
 }
 
+/// Encoder speed preset — trades render time against file size and
+/// quality. Mapped per encoder family by `recording::encoder::speed_preset`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum EncodeSpeed {
+    /// Quick renders and roomy files; the least compression efficiency.
+    Fast,
+    #[default]
+    /// The middle of the road.
+    Balanced,
+    /// Slow renders and tight files; the most compression efficiency.
+    Quality,
+}
+
+impl EncodeSpeed {
+    pub const ALL: &[EncodeSpeed] = &[
+        EncodeSpeed::Fast,
+        EncodeSpeed::Balanced,
+        EncodeSpeed::Quality,
+    ];
+
+    pub fn display_name(self) -> &'static str {
+        match self {
+            EncodeSpeed::Fast => "Fast",
+            EncodeSpeed::Balanced => "Balanced",
+            EncodeSpeed::Quality => "Quality",
+        }
+    }
+}
+
+/// Audio codec for the encoded file's sound track.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum AudioCodec {
+    #[default]
+    Aac,
+    Opus,
+    /// Lossless — best kept in an MKV container.
+    Pcm,
+}
+
+impl AudioCodec {
+    pub const ALL: &[AudioCodec] = &[AudioCodec::Aac, AudioCodec::Opus, AudioCodec::Pcm];
+
+    pub fn display_name(self) -> &'static str {
+        match self {
+            AudioCodec::Aac => "AAC",
+            AudioCodec::Opus => "Opus",
+            AudioCodec::Pcm => "PCM (lossless)",
+        }
+    }
+}
+
 /// Persisted recording configuration.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RecordingConfig {
@@ -88,6 +139,12 @@ pub struct RecordingConfig {
     pub use_hw_encoder: bool,
     #[serde(default = "default_true")]
     pub record_audio: bool,
+    #[serde(default)]
+    pub encode_speed: EncodeSpeed,
+    #[serde(default)]
+    pub audio_codec: AudioCodec,
+    #[serde(default = "default_audio_bitrate")]
+    pub audio_bitrate: u32,
 }
 
 fn default_fps() -> u32 {
@@ -98,6 +155,10 @@ fn default_quality() -> u32 {
 }
 fn default_true() -> bool {
     true
+}
+
+fn default_audio_bitrate() -> u32 {
+    192
 }
 
 fn default_output_dir() -> PathBuf {
@@ -117,6 +178,9 @@ impl Default for RecordingConfig {
             output_dir: default_output_dir(),
             use_hw_encoder: true,
             record_audio: true,
+            encode_speed: EncodeSpeed::default(),
+            audio_codec: AudioCodec::default(),
+            audio_bitrate: default_audio_bitrate(),
         }
     }
 }
@@ -189,6 +253,9 @@ mod tests {
         assert_eq!(c2.codec, c.codec);
         assert_eq!(c2.fps, c.fps);
         assert_eq!(c2.quality, c.quality);
+        assert_eq!(c2.encode_speed, c.encode_speed);
+        assert_eq!(c2.audio_codec, c.audio_codec);
+        assert_eq!(c2.audio_bitrate, c.audio_bitrate);
     }
 
     #[test]
@@ -196,6 +263,16 @@ mod tests {
         assert_eq!(VideoCodec::H264.display_name(), "H.264");
         assert_eq!(VideoCodec::Hevc.display_name(), "HEVC");
         assert_eq!(VideoCodec::AV1.display_name(), "AV1");
+    }
+
+    #[test]
+    fn speed_and_audio_display() {
+        assert_eq!(EncodeSpeed::Fast.display_name(), "Fast");
+        assert_eq!(EncodeSpeed::Balanced.display_name(), "Balanced");
+        assert_eq!(EncodeSpeed::Quality.display_name(), "Quality");
+        assert_eq!(AudioCodec::Aac.display_name(), "AAC");
+        assert_eq!(AudioCodec::Opus.display_name(), "Opus");
+        assert_eq!(AudioCodec::Pcm.display_name(), "PCM (lossless)");
     }
 
     #[test]

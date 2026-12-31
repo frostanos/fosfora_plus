@@ -9,7 +9,7 @@ use egui::RichText;
 
 use crate::commands::{RecordingSetting, RenderCommand, RenderSource, send};
 use crate::gpu::types::OutputResolution;
-use crate::recording::types::{Container, RecordingConfig, VideoCodec};
+use crate::recording::types::{AudioCodec, Container, EncodeSpeed, RecordingConfig, VideoCodec};
 use crate::ui::theme::tokens::SMALL_SIZE;
 use crate::ui::widgets;
 
@@ -328,6 +328,39 @@ fn settings_rows(ui: &mut egui::Ui, config: &RecordingConfig) {
         }
     });
 
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Encoding").size(SMALL_SIZE));
+        let mut picked = None;
+        let combo = egui::ComboBox::from_id_salt("v2_render_speed")
+            .selected_text(RichText::new(config.encode_speed.display_name()).size(SMALL_SIZE))
+            .show_ui(ui, |ui| {
+                for s in EncodeSpeed::ALL {
+                    if ui
+                        .selectable_label(
+                            *s == config.encode_speed,
+                            RichText::new(s.display_name()).size(SMALL_SIZE),
+                        )
+                        .clicked()
+                    {
+                        picked = Some(*s);
+                    }
+                }
+            });
+        if let Some(s) = picked {
+            send(ui.ctx(), RecordingSetting::EncodeSpeed(s));
+        }
+        // Alt+scroll cycles the speed presets without opening the popup.
+        let all = EncodeSpeed::ALL;
+        let mut sel = all
+            .iter()
+            .position(|s| *s == config.encode_speed)
+            .unwrap_or(0);
+        if widgets::alt_scroll_combo(ui, combo.response.rect, all.len(), &mut sel) {
+            send(ui.ctx(), RecordingSetting::EncodeSpeed(all[sel]));
+        }
+        ui.label(RichText::new("speed vs. file size").size(SMALL_SIZE).weak());
+    });
+
     let mut hw = config.use_hw_encoder;
     if ui
         .checkbox(
@@ -357,5 +390,68 @@ fn settings_rows(ui: &mut egui::Ui, config: &RecordingConfig) {
             .size(SMALL_SIZE)
             .weak(),
         );
+    });
+
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Audio").size(SMALL_SIZE));
+        let mut picked = None;
+        let combo = egui::ComboBox::from_id_salt("v2_render_acodec")
+            .selected_text(RichText::new(config.audio_codec.display_name()).size(SMALL_SIZE))
+            .show_ui(ui, |ui| {
+                for c in AudioCodec::ALL {
+                    if ui
+                        .selectable_label(
+                            *c == config.audio_codec,
+                            RichText::new(c.display_name()).size(SMALL_SIZE),
+                        )
+                        .clicked()
+                    {
+                        picked = Some(*c);
+                    }
+                }
+            });
+        if let Some(c) = picked {
+            send(ui.ctx(), RecordingSetting::AudioCodec(c));
+        }
+        let all = AudioCodec::ALL;
+        let mut sel = all
+            .iter()
+            .position(|c| *c == config.audio_codec)
+            .unwrap_or(0);
+        if widgets::alt_scroll_combo(ui, combo.response.rect, all.len(), &mut sel) {
+            send(ui.ctx(), RecordingSetting::AudioCodec(all[sel]));
+        }
+    });
+
+    ui.horizontal(|ui| {
+        ui.label(RichText::new("Bitrate").size(SMALL_SIZE));
+        let mut picked = None;
+        let rates = [128u32, 192, 256, 320];
+        let combo = egui::ComboBox::from_id_salt("v2_render_kbps")
+            .selected_text(RichText::new(format!("{} kb/s", config.audio_bitrate)).size(SMALL_SIZE))
+            .show_ui(ui, |ui| {
+                for r in rates {
+                    if ui
+                        .selectable_label(
+                            r == config.audio_bitrate,
+                            RichText::new(format!("{r} kb/s")).size(SMALL_SIZE),
+                        )
+                        .clicked()
+                    {
+                        picked = Some(r);
+                    }
+                }
+            });
+        if let Some(r) = picked {
+            send(ui.ctx(), RecordingSetting::AudioBitrate(r));
+        }
+        let mut sel = rates
+            .iter()
+            .position(|r| *r == config.audio_bitrate)
+            .unwrap_or(0);
+        if widgets::alt_scroll_combo(ui, combo.response.rect, rates.len(), &mut sel) {
+            send(ui.ctx(), RecordingSetting::AudioBitrate(rates[sel]));
+        }
+        ui.label(RichText::new("(AAC/Opus)").size(SMALL_SIZE).weak());
     });
 }

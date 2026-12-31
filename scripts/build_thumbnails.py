@@ -84,6 +84,12 @@ OVERRIDES: dict[str, dict] = {
     "fluvid": {"video": ("capture-out-preset/Flovid_1_layers_0-1.mp4", 16.0)},
     "accretion": {"tile": ("accretion.webp", 60)},
     "intarsia": {"tile": ("intarsia.webp", 40)},
+    # The loud half of the test track puts the flight camera in a close
+    # pass where a single plate fills the frame; the 19 s moment dives
+    # between the crystals with real depth — the better catalogue face.
+    # The fine Koch branching only reads at full size; the hover preview
+    # carries the effect's identity.
+    "snowflake_flight": {"still": 2},
 }
 
 
